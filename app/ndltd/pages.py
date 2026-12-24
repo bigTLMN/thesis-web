@@ -27,6 +27,33 @@ _TRENDS_HREF_RE = re.compile(
     r"""href=(["'])((?:https?://thesis\.tmfdesk\.com)?/trends(?:/)?(?:\?[^"']*)?)\1""",
     re.I,
 )
+_SCHOOL_INDEX_HREF_RE = re.compile(
+    r"""(href\s*=\s*["'])([^"']*?/schools/s-[0-9a-f]+(?:/d-[0-9a-f]+)?)/index\.html(["'])""",
+    re.I,
+)
+_REL_SCHOOL_INDEX_HREF_RE = re.compile(
+    r"""(href\s*=\s*["'])((?:\.\./)*s-[0-9a-f]+(?:/d-[0-9a-f]+)?)/index\.html(["'])""",
+    re.I,
+)
+_REL_DEPT_INDEX_HREF_RE = re.compile(
+    r"""(href\s*=\s*["'])((?:\.\./)*d-[0-9a-f]+)/index\.html(["'])""",
+    re.I,
+)
+_TWITTER_CARD_RE = re.compile(
+    r"""<meta\s+name\s*=\s*["']twitter:card["']\s+content\s*=\s*["'][^"']*["']\s*/?>""",
+    re.I,
+)
+OG_IMAGE_URL = f"{SITE_ORIGIN}/og-image.png"
+_SHARE_HEAD_TAGS = (
+    ("og:image:width", '<meta property="og:image:width" content="1200">'),
+    ("og:image:height", '<meta property="og:image:height" content="630">'),
+    ("og:image", f'<meta property="og:image" content="{OG_IMAGE_URL}">'),
+    ("twitter:image", f'<meta name="twitter:image" content="{OG_IMAGE_URL}">'),
+    ("twitter:card", '<meta name="twitter:card" content="summary_large_image">'),
+    ("apple-touch-icon", '<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">'),
+    ("site.webmanifest", '<link rel="manifest" href="/site.webmanifest">'),
+    ("favicon.ico", '<link rel="icon" href="/favicon.ico">'),
+)
 
 _CSS_HREFS = (
     'href="assets/style.css"',
@@ -114,6 +141,39 @@ def _rewrite_trends_href(url: str) -> str:
     return target
 
 
+def _rewrite_school_index_hrefs(html: str) -> str:
+    html = _SCHOOL_INDEX_HREF_RE.sub(r"\1\2/\3", html)
+    html = _REL_SCHOOL_INDEX_HREF_RE.sub(r"\1\2/\3", html)
+    html = _REL_DEPT_INDEX_HREF_RE.sub(r"\1\2/\3", html)
+    return html
+
+
+def _ensure_share_head_tags(html: str) -> str:
+    if _TWITTER_CARD_RE.search(html):
+        html = _TWITTER_CARD_RE.sub('<meta name="twitter:card" content="summary_large_image">', html, count=1)
+    missing: list[str] = []
+    lowered = html.lower()
+    for needle, tag in _SHARE_HEAD_TAGS:
+        if needle == "twitter:card":
+            if "twitter:card" not in lowered:
+                missing.append(tag)
+            continue
+        if needle == "og:image":
+            if 'property="og:image"' not in lowered and "property='og:image'" not in lowered:
+                missing.append(tag)
+            continue
+        if needle not in lowered:
+            missing.append(tag)
+    if not missing:
+        return html
+    snippet = "".join(missing)
+    if "</head>" in html:
+        return html.replace("</head>", snippet + "</head>", 1)
+    if "</HEAD>" in html:
+        return html.replace("</HEAD>", snippet + "</HEAD>", 1)
+    return html
+
+
 def rewrite_html(html: str, kind: str, school_id: str | None = None) -> str:
     for old in _CSS_HREFS:
         html = html.replace(old, f'href="{CSS_HREF}"')
@@ -124,7 +184,10 @@ def rewrite_html(html: str, kind: str, school_id: str | None = None) -> str:
     html = html.replace('href="index.html"', 'href="/schools/"' if kind == "overview" else 'href="/topics/"')
     if kind == "department" and school_id:
         html = html.replace('href="../index.html"', f'href="/schools/{school_id}/"')
+    html = html.replace("topics/index.html", "topics/")
+    html = _rewrite_school_index_hrefs(html)
     html = _TRENDS_HREF_RE.sub(lambda match: f"href={match.group(1)}{_rewrite_trends_href(match.group(2))}{match.group(1)}", html)
+    html = _ensure_share_head_tags(html)
     if "免費" not in html or "格式健檢" not in html:
         cta = (
             '<aside class="cta" aria-label="免費論文格式健檢">'
@@ -199,10 +262,11 @@ def register_page_routes(app: FastAPI) -> None:
         return _serve_html("school", "schools", sid, "index.html", school_id=sid)
 
     @app.api_route("/schools/{sid}/index.html", methods=["GET", "HEAD"])
-    def school_index_html(sid: str) -> Response:
+    def school_index_html(sid: str) -> RedirectResponse:
         if not SCHOOL_RE.fullmatch(sid):
             raise _not_found()
-        return _serve_html("school", "schools", sid, "index.html", school_id=sid)
+        _require_page("schools", sid, "index.html")
+        return RedirectResponse(url=f"/schools/{sid}/", status_code=301)
 
     @app.api_route("/schools/{sid}/{did}", methods=["GET", "HEAD"])
     def dept_redirect(sid: str, did: str) -> RedirectResponse:
@@ -218,10 +282,11 @@ def register_page_routes(app: FastAPI) -> None:
         return _serve_html("department", "schools", sid, did, "index.html", school_id=sid)
 
     @app.api_route("/schools/{sid}/{did}/index.html", methods=["GET", "HEAD"])
-    def dept_index_html(sid: str, did: str) -> Response:
+    def dept_index_html(sid: str, did: str) -> RedirectResponse:
         if not SCHOOL_RE.fullmatch(sid) or not DEPT_RE.fullmatch(did):
             raise _not_found()
-        return _serve_html("department", "schools", sid, did, "index.html", school_id=sid)
+        _require_page("schools", sid, did, "index.html")
+        return RedirectResponse(url=f"/schools/{sid}/{did}/", status_code=301)
 
     @app.api_route("/topics", methods=["GET", "HEAD"])
     def topics_redirect() -> RedirectResponse:
@@ -254,4 +319,5 @@ def register_page_routes(app: FastAPI) -> None:
         path = safe_file(root, name)
         if path is None:
             raise _not_found()
-        return Response(content=path.read_bytes(), media_type=XML_TYPE)
+        xml = path.read_text(encoding="utf-8").replace("topics/index.html", "topics/")
+        return Response(content=xml.encode("utf-8"), media_type=XML_TYPE)

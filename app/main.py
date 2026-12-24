@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 import uuid
 from pathlib import Path
@@ -75,7 +76,7 @@ from app.payments.store import (
     mark_single_fix_used,
     payment_required_payload,
 )
-from app.seo import ROBOTS_TXT, SITE_WEBMANIFEST, SITEMAP_XML, favicon_ico, icon_png, og_image_png
+from app.seo import ROBOTS_TXT, SITE_WEBMANIFEST, SITEMAP_XML, favicon_ico, icon_png, og_image_bytes
 from app.worker import (
     create_job,
     delete_job,
@@ -102,6 +103,73 @@ _CONTENT_SECURITY_POLICY = (
     "connect-src 'self' https://cloudflareinsights.com; "
     "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; manifest-src 'self'"
 )
+_SPA_ROUTE_META = {
+    "guide": {
+        "title": "使用說明｜論文格式健檢",
+        "description": "說明論文格式健檢的使用方式、各校參考規則與常見問題。回到首頁即可上傳 Word 論文或試玩範例。",
+        "canonical": "https://thesis.tmfdesk.com/guide",
+    },
+    "pricing": {
+        "title": "價格與訂單｜論文格式健檢",
+        "description": "查看論文格式健檢的方案、價格與訂單狀態。免費健檢可先看問題清單，付款相關資訊集中在此頁。",
+        "canonical": "https://thesis.tmfdesk.com/pricing",
+    },
+    "oral": {
+        "title": "口試練習｜論文格式健檢",
+        "description": "貼上論文摘要或上傳文字檔，產生口試練習題。此功能不會改動你的論文檔案。",
+        "canonical": "https://thesis.tmfdesk.com/oral",
+    },
+}
+_TITLE_RE = re.compile(r"<title>.*?</title>", re.I | re.S)
+_CANONICAL_RE = re.compile(
+    r"""<link\s+rel=["']canonical["']\s+href=["'][^"']*["']\s*/?>""",
+    re.I,
+)
+_OG_TITLE_RE = re.compile(
+    r"""<meta\s+property=["']og:title["']\s+content=["'][^"']*["']\s*/?>""",
+    re.I,
+)
+_OG_URL_RE = re.compile(
+    r"""<meta\s+property=["']og:url["']\s+content=["'][^"']*["']\s*/?>""",
+    re.I,
+)
+_TWITTER_TITLE_RE = re.compile(
+    r"""<meta\s+name=["']twitter:title["']\s+content=["'][^"']*["']\s*/?>""",
+    re.I,
+)
+_DESCRIPTION_RE = re.compile(
+    r"""<meta\s+name=["']description["']\s+content=["'][^"']*["']\s*/?>""",
+    re.I | re.S,
+)
+
+
+def _replace_spa_route_meta(html: str, route: str) -> str:
+    meta = _SPA_ROUTE_META[route]
+    title = meta["title"]
+    description = meta["description"]
+    canonical = meta["canonical"]
+    html = _TITLE_RE.sub(f"<title>{title}</title>", html, count=1)
+    html = _DESCRIPTION_RE.sub(f'<meta name="description" content="{description}" />', html, count=1)
+    html = _CANONICAL_RE.sub(f'<link rel="canonical" href="{canonical}" />', html, count=1)
+    if _OG_TITLE_RE.search(html):
+        html = _OG_TITLE_RE.sub(f'<meta property="og:title" content="{title}" />', html, count=1)
+    if _OG_URL_RE.search(html):
+        html = _OG_URL_RE.sub(f'<meta property="og:url" content="{canonical}" />', html, count=1)
+    if _TWITTER_TITLE_RE.search(html):
+        html = _TWITTER_TITLE_RE.sub(f'<meta name="twitter:title" content="{title}" />', html, count=1)
+    return html
+
+
+def _spa_index_response(route: str | None = None) -> Response:
+    index = WEB_DIST / "index.html"
+    if not index.exists():
+        return JSONResponse({"detail": "前端尚未建置"}, status_code=503)
+    if route is None:
+        return FileResponse(index)
+    html = _replace_spa_route_meta(index.read_text(encoding="utf-8"), route)
+    return HTMLResponse(html, media_type="text/html; charset=utf-8")
+
+
 _HTML_404 = """<!doctype html>
 <html lang="zh-Hant">
   <head>
@@ -336,7 +404,7 @@ def favicon() -> Response:
 
 @app.get("/og-image.png")
 def og_image() -> Response:
-    return Response(og_image_png(), media_type="image/png")
+    return Response(og_image_bytes(), media_type="image/png")
 
 
 @app.get("/apple-touch-icon.png")
@@ -1110,10 +1178,7 @@ if WEB_DIST.exists():
 
     @app.get("/")
     def spa_index():
-        index = WEB_DIST / "index.html"
-        if index.exists():
-            return FileResponse(index)
-        return JSONResponse({"detail": "前端尚未建置"}, status_code=503)
+        return _spa_index_response()
 
     @app.get("/{full_path:path}")
     def spa(full_path: str):
@@ -1122,10 +1187,9 @@ if WEB_DIST.exists():
         if full_path.startswith("assets/"):
             raise HTTPException(status_code=404, detail="找不到")
         spa_pages = {"guide", "pricing", "oral"}
-        if full_path.rstrip("/") in spa_pages:
-            index = WEB_DIST / "index.html"
-            if index.exists():
-                return FileResponse(index)
+        route = full_path.rstrip("/")
+        if route in spa_pages:
+            return _spa_index_response(route)
         candidate = (WEB_DIST / full_path).resolve()
         web_root = WEB_DIST.resolve()
         if (

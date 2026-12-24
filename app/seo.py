@@ -3,6 +3,9 @@ from __future__ import annotations
 import json
 import struct
 import zlib
+from pathlib import Path
+
+from app.config import ROOT
 
 SITE_ORIGIN = "https://thesis.tmfdesk.com"
 SITEMAP_URL = f"{SITE_ORIGIN}/sitemap.xml"
@@ -27,6 +30,7 @@ SITEMAP_XML = (
 
 OG_WIDTH = 1200
 OG_HEIGHT = 630
+OG_IMAGE_FILE = ROOT / "app" / "assets" / "og-image.png"
 
 
 def _png_chunk(tag: bytes, data: bytes) -> bytes:
@@ -75,6 +79,17 @@ def og_image_png() -> bytes:
     _fill_rect(buf, width, 80, height - 86, width - 80, height - 80, (212, 168, 75))
     _fill_rect(buf, width, 96, 220, 520, 410, (245, 241, 232))
     return build_png(width, height, bytes(buf))
+
+
+def og_image_bytes() -> bytes:
+    try:
+        if OG_IMAGE_FILE.is_file():
+            data = OG_IMAGE_FILE.read_bytes()
+            if data.startswith(b"\x89PNG\r\n\x1a\n"):
+                return data
+    except OSError:
+        pass
+    return og_image_png()
 
 
 def _favicon_png() -> bytes:
