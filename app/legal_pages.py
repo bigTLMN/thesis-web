@@ -21,6 +21,11 @@ def _render(title: str, body: str) -> str:
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}｜論文格式健檢</title>
     <meta name="robots" content="noindex" />
+    <link rel="icon" href="/favicon.ico" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <meta name="theme-color" content="#122a4a" />
     <style>{_PAGE_STYLE}</style>
   </head>
   <body>

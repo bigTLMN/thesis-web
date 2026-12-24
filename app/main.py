@@ -75,7 +75,7 @@ from app.payments.store import (
     mark_single_fix_used,
     payment_required_payload,
 )
-from app.seo import ROBOTS_TXT, SITEMAP_XML, favicon_ico, og_image_png
+from app.seo import ROBOTS_TXT, SITE_WEBMANIFEST, SITEMAP_XML, favicon_ico, icon_png, og_image_png
 from app.worker import (
     create_job,
     delete_job,
@@ -100,7 +100,7 @@ _CONTENT_SECURITY_POLICY = (
     "font-src 'self' https://fonts.gstatic.com data:; "
     "img-src 'self' data: blob: https:; "
     "connect-src 'self' https://cloudflareinsights.com; "
-    "frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+    "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; manifest-src 'self'"
 )
 _HTML_404 = """<!doctype html>
 <html lang="zh-Hant">
@@ -109,6 +109,11 @@ _HTML_404 = """<!doctype html>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>找不到頁面｜論文格式健檢</title>
     <meta name="robots" content="noindex" />
+    <link rel="icon" href="/favicon.ico" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <meta name="theme-color" content="#122a4a" />
   </head>
   <body>
     <h1>找不到頁面</h1>
@@ -332,6 +337,36 @@ def favicon() -> Response:
 @app.get("/og-image.png")
 def og_image() -> Response:
     return Response(og_image_png(), media_type="image/png")
+
+
+@app.get("/apple-touch-icon.png")
+def apple_touch_icon() -> Response:
+    return Response(icon_png(180), media_type="image/png")
+
+
+@app.get("/apple-touch-icon-precomposed.png")
+def apple_touch_icon_precomposed() -> Response:
+    return Response(icon_png(180), media_type="image/png")
+
+
+@app.get("/icon-192.png")
+def icon_192() -> Response:
+    return Response(icon_png(192), media_type="image/png")
+
+
+@app.get("/icon-512.png")
+def icon_512() -> Response:
+    return Response(icon_png(512), media_type="image/png")
+
+
+@app.get("/icon-32.png")
+def icon_32() -> Response:
+    return Response(icon_png(32), media_type="image/png")
+
+
+@app.get("/site.webmanifest")
+def site_webmanifest() -> Response:
+    return Response(SITE_WEBMANIFEST, media_type="application/manifest+json")
 
 
 @app.get("/api/session")

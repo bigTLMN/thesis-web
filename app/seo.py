@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import struct
 import zlib
 
@@ -89,3 +90,47 @@ def favicon_ico() -> bytes:
     header = struct.pack("<HHH", 0, 1, 1)
     entry = struct.pack("<BBBBHHII", 32, 32, 0, 0, 1, 32, len(png), 22)
     return header + entry + png
+
+
+_ICON_BG = (18, 42, 74)
+_ICON_CREAM = (245, 241, 232)
+_ICON_GOLD = (212, 168, 75)
+_ICON_PNG_CACHE: dict[int, bytes] = {}
+
+
+def _icon_edge(size: int, thirtyseconds: int) -> int:
+    return size * thirtyseconds // 32
+
+
+def icon_png(size: int) -> bytes:
+    cached = _ICON_PNG_CACHE.get(size)
+    if cached is not None:
+        return cached
+    buf = bytearray(bytes(_ICON_BG) * (size * size))
+    cream0 = _icon_edge(size, 6)
+    cream1 = _icon_edge(size, 26)
+    gold0 = _icon_edge(size, 10)
+    gold1 = _icon_edge(size, 22)
+    _fill_rect(buf, size, cream0, cream0, cream1, cream1, _ICON_CREAM)
+    _fill_rect(buf, size, gold0, gold0, gold1, gold1, _ICON_GOLD)
+    png = build_png(size, size, bytes(buf))
+    _ICON_PNG_CACHE[size] = png
+    return png
+
+
+SITE_WEBMANIFEST = json.dumps(
+    {
+        "name": "論文格式健檢",
+        "short_name": "論文格式健檢",
+        "start_url": "/",
+        "display": "standalone",
+        "background_color": "#122a4a",
+        "theme_color": "#122a4a",
+        "icons": [
+            {"src": "/icon-192.png", "sizes": "192x192", "type": "image/png"},
+            {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png"},
+        ],
+    },
+    ensure_ascii=False,
+    separators=(",", ":"),
+)
