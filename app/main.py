@@ -94,6 +94,47 @@ from app.worker import (
 
 app = FastAPI(title="論文格式健檢", docs_url=None, redoc_url=None, openapi_url=None)
 
+_CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; "
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+    "font-src 'self' https://fonts.gstatic.com data:; "
+    "img-src 'self' data: blob: https:; "
+    "connect-src 'self' https://cloudflareinsights.com; "
+    "frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+)
+_HTML_404 = """<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>找不到頁面｜論文格式健檢</title>
+    <meta name="robots" content="noindex" />
+  </head>
+  <body>
+    <h1>找不到頁面</h1>
+    <p>這個網址沒有對應的內容。</p>
+    <p><a href="/">回首頁</a></p>
+  </body>
+</html>
+"""
+
+
+def _apply_security_headers(response: Response) -> Response:
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "same-origin"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Strict-Transport-Security"] = "max-age=31536000"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    response.headers["Content-Security-Policy"] = _CONTENT_SECURITY_POLICY
+    return response
+
+
+def _wants_browser_html_404(request: Request) -> bool:
+    if request.url.path.startswith("/api/"):
+        return False
+    accept = (request.headers.get("accept") or "").lower()
+    return "text/html" in accept
+
 
 class LoginBody(BaseModel):
     account: str = Field(min_length=1, max_length=120)
@@ -224,7 +265,7 @@ async def security_middleware(request: Request, call_next):
                     ensure_anon_session(request)
                     check_origin(request)
     except HTTPException as exc:
-        return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+        return _apply_security_headers(JSONResponse({"detail": exc.detail}, status_code=exc.status_code))
     response = await call_next(request)
     token = getattr(request.state, "new_anon_token", None)
     cookie_max_age = getattr(request.state, "anon_cookie_max_age", None)
@@ -237,18 +278,20 @@ async def security_middleware(request: Request, call_next):
         existing_token = getattr(request.state, "anon_token", None) or request.cookies.get("thesis_anon")
         if existing_token:
             set_anon_cookie(response, existing_token, max_age=cookie_max_age)
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["Referrer-Policy"] = "same-origin"
-    response.headers["X-Frame-Options"] = "DENY"
+    _apply_security_headers(response)
     response.headers["Cache-Control"] = "no-store" if path.startswith("/api/") else response.headers.get("Cache-Control", "")
     return response
 
 
 @app.exception_handler(StarletteHTTPException)
 async def thesis_http_exception_handler(request: Request, exc: StarletteHTTPException):
+    if exc.status_code == 404 and _wants_browser_html_404(request):
+        return _apply_security_headers(
+            HTMLResponse(_HTML_404, status_code=404, media_type="text/html; charset=utf-8")
+        )
     if isinstance(exc.detail, dict):
-        return JSONResponse(exc.detail, status_code=exc.status_code)
-    return await http_exception_handler(request, exc)
+        return _apply_security_headers(JSONResponse(exc.detail, status_code=exc.status_code))
+    return _apply_security_headers(await http_exception_handler(request, exc))
 
 
 @app.get("/healthz")
@@ -499,7 +542,8 @@ def _require_job_owner(job_id: str, request: Request) -> dict[str, Any]:
 @app.get("/api/ai/status")
 def api_ai_status(request: Request) -> dict[str, Any]:
     owner = _owner_id(request)
-    return ai_status(owner, client_ip(request))
+    status = ai_status(owner, client_ip(request))
+    return {"enabled": bool(status.get("enabled"))}
 
 
 @app.get("/api/jobs/{job_id}")

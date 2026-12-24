@@ -1571,8 +1571,7 @@ export default function App() {
               <p className="muted">僅送出您選取的單一段落進行 AI 潤稿，不傳送整份論文</p>
               {aiStatus ? (
                 <span className="quota-badge">
-                  今日剩餘 {aiStatus.daily_remaining_session} 次（全站 {aiStatus.daily_remaining_global}）
-                  {aiStatus.enabled ? "" : " · 目前暫停"}
+                  {aiStatus.enabled === false ? "目前暫停" : "AI 潤稿可用"}
                 </span>
               ) : null}
             </div>

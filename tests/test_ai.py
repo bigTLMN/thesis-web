@@ -69,16 +69,12 @@ def test_ai_status_shape(client):
     r = client.get("/api/ai/status")
     assert r.status_code == 200, r.text
     data = r.json()
-    assert set(data) == {
-        "enabled",
-        "model",
-        "daily_remaining_session",
-        "daily_remaining_global",
-        "max_chars",
-    }
+    assert set(data) == {"enabled"}
     assert data["enabled"] is True
-    assert isinstance(data["model"], str) and data["model"]
-    assert data["max_chars"] == 2000
+    assert "model" not in data
+    assert "daily_remaining_session" not in data
+    assert "daily_remaining_global" not in data
+    assert "max_chars" not in data
     blob = str(data)
     assert "/home/" not in blob
     assert "cursor-agent" not in blob
@@ -202,6 +198,11 @@ def test_kill_switch_503(client, tmp_path, monkeypatch):
     assert r.status_code == 503, r.text
     status = client.get("/api/ai/status").json()
     assert status["enabled"] is False
+    assert set(status) == {"enabled"}
+    assert "model" not in status
+    assert "daily_remaining_session" not in status
+    assert "daily_remaining_global" not in status
+    assert "max_chars" not in status
 
 
 def test_timeout_handling(client, tmp_path, monkeypatch):
