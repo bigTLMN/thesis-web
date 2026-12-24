@@ -294,3 +294,131 @@ def test_frontend_reads_school_query_and_coming_soon_copy():
     assert PRIVACY_NOTE in combined or PRIVACY_NOTE in INDEX_HTML.read_text(encoding="utf-8")
     assert "if (boot) {\n    return (" not in app_src
     assert "static-fallback" in INDEX_HTML.read_text(encoding="utf-8") or "static-fallback" in app_src
+
+
+def _function_body(src: str, name: str) -> str:
+    for marker in (f"async function {name}(", f"function {name}("):
+        start = src.find(marker)
+        if start != -1:
+            break
+    else:
+        raise AssertionError(f"找不到函式 {name}")
+    brace = src.index("{", start)
+    depth = 0
+    for index, char in enumerate(src[brace:], brace):
+        if char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                return src[start : index + 1]
+    raise AssertionError(f"函式 {name} 未正確結束")
+
+
+def _boot_effect(src: str) -> str:
+    marker = 'api("/api/session")'
+    start = src.index(marker)
+    end = src.index("}, []);", start)
+    return src[start:end]
+
+
+def _page_block(src: str, page_expr: str) -> str:
+    start = src.index(page_expr)
+    next_markers = [
+        src.find('{!job && page === "', start + len(page_expr)),
+        src.find("{!job && page === '", start + len(page_expr)),
+        src.find(") : job ?", start + len(page_expr)),
+    ]
+    ends = [pos for pos in next_markers if pos != -1]
+    end = min(ends) if ends else len(src)
+    return src[start:end]
+
+
+def _marks_user_profile_choice(body: str) -> bool:
+    return "urlProfileAppliedRef.current = true" in body or "markUserProfileChoice(" in body
+
+
+def test_user_profile_change_blocks_late_school_query_preset():
+    src = APP_JSX.read_text(encoding="utf-8")
+    apply_body = _function_body(src, "applySchoolQuery")
+    change_body = _function_body(src, "onProfileChange")
+    save_body = _function_body(src, "saveProfile")
+    open_body = _function_body(src, "openJob")
+
+    assert "urlProfileAppliedRef.current" in apply_body
+    assert _marks_user_profile_choice(change_body)
+    assert _marks_user_profile_choice(save_body)
+    assert _marks_user_profile_choice(open_body)
+
+    await_at = apply_body.find("await ")
+    set_profile_at = apply_body.rfind("setProfileId(")
+    assert set_profile_at != -1
+    if await_at != -1 and await_at < set_profile_at:
+        after_await = apply_body[await_at:set_profile_at]
+        assert "urlProfileAppliedRef.current" in after_await
+
+
+def test_boot_applies_school_query_when_other_requests_fail():
+    src = APP_JSX.read_text(encoding="utf-8")
+    effect = _boot_effect(src)
+    apply_body = _function_body(src, "applySchoolQuery")
+
+    assert "refreshProfiles" in effect
+    assert "applySchoolQuery" in effect
+    naked_gate = re.search(
+        r"await Promise\.all\(\[[^\]]*refreshJobs[^\]]*\]\)\s*;\s*await applySchoolQuery",
+        effect,
+        re.S,
+    )
+    assert naked_gate is None, "Promise.all 失敗不可跳過 applySchoolQuery"
+    isolated = (
+        "Promise.allSettled" in effect
+        or "finally" in effect
+        or re.search(r"Promise\.all\([\s\S]*?\)\s*\.catch\(", effect)
+        or (
+            "Promise.all" in effect
+            and effect.find("applySchoolQuery") > effect.find("Promise.all")
+            and ".catch" in effect[effect.find("Promise.all") : effect.find("applySchoolQuery")]
+        )
+        or all(
+            f"{name}().catch" in effect or f"{name}().catch(" in effect
+            for name in ("refreshJobs", "refreshAiStatus", "refreshBilling", "restoreBillingOrders")
+        )
+    )
+    assert isolated, "applySchoolQuery 需獨立於其他 boot 請求失敗"
+
+    refresh_at = effect.find("refreshProfiles")
+    apply_at = effect.find("applySchoolQuery")
+    assert refresh_at != -1 and apply_at != -1 and refresh_at < apply_at
+    assert "school-names" in apply_body
+    assert "catch" in apply_body
+
+
+def test_mock_pay_hidden_when_payments_disabled():
+    app_src = APP_JSX.read_text(encoding="utf-8")
+    unlock_src = UNLOCK_JSX.read_text(encoding="utf-8")
+    pricing = _page_block(app_src, '{!job && page === "pricing"')
+
+    show_mock = re.search(r"const showMockPay\s*=\s*([^;]+);", unlock_src)
+    assert show_mock is not None
+    assert "paymentsEnabled" in show_mock.group(1)
+    assert "pendingOrder" in show_mock.group(1)
+
+    mock_at = pricing.index("模擬付款")
+    window = pricing[max(0, mock_at - 420) : mock_at]
+    assert "paymentsEnabled" in window
+    assert "pendingOrder" in window
+    assert "即將開放" in LANDING_JSX.read_text(encoding="utf-8")
+    assert "即將開放" in unlock_src
+
+
+def test_homepage_shows_mock_pay_when_payments_enabled():
+    app_src = APP_JSX.read_text(encoding="utf-8")
+    home = _page_block(app_src, '{!job && page === "home"')
+    assert "模擬付款" in home
+    mock_at = home.index("模擬付款")
+    window = home[max(0, mock_at - 420) : mock_at + 80]
+    assert "paymentsEnabled" in window
+    assert "pendingOrder" in window
+    assert "mock" in window
+    assert "mockPay" in home

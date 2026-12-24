@@ -18,7 +18,7 @@ export default function UnlockPanel({
 }) {
   const unlocked = Boolean(entitlement?.can_download_fixed);
   const ready = job && (job.status === "ready" || job.status === "fixed");
-  const showMockPay = pendingOrder && (pendingOrder.provider === "mock" || billingProvider === "mock");
+  const showMockPay = Boolean(paymentsEnabled) && pendingOrder && (pendingOrder.provider === "mock" || billingProvider === "mock");
   const autofixableCount = (job?.findings || []).filter((item) => item.autofixable).length;
   const noAutofix = Boolean(ready) && autofixableCount === 0;
 

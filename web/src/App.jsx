@@ -242,8 +242,14 @@ export default function App() {
     api("/api/session")
       .then(async () => {
         const profileList = await refreshProfiles();
-        await Promise.all([refreshJobs(), refreshAiStatus(), refreshBilling(), restoreBillingOrders()]);
-        await applySchoolQuery(profileList);
+        await Promise.all([refreshJobs(), refreshAiStatus(), refreshBilling(), restoreBillingOrders()]).catch((e) => {
+          setError(e.message);
+        });
+        try {
+          await applySchoolQuery(profileList);
+        } catch {
+          /* school preset is best-effort; keep the default profile */
+        }
       })
       .catch((e) => setError(e.message))
       .finally(() => setBoot(false));
@@ -398,6 +404,9 @@ export default function App() {
     return list;
   }
 
+  function markUserProfileChoice() {
+    urlProfileAppliedRef.current = true;
+  }
   async function applySchoolQuery(profileList) {
     if (urlProfileAppliedRef.current) return;
     const raw = readSchoolQuery();
@@ -411,8 +420,10 @@ export default function App() {
         return;
       }
     }
+    if (urlProfileAppliedRef.current) return;
     const resolved = resolveSchoolPreset(raw, nameMap, profileList);
     if (!resolved) return;
+    if (urlProfileAppliedRef.current) return;
     urlProfileAppliedRef.current = true;
     setProfileId(resolved.profileId);
     if (resolved.hint) setSchoolHint(resolved.hint);
@@ -855,7 +866,10 @@ export default function App() {
     const next = await api(`/api/jobs/${id}`);
     commitJob(next);
     setMobilePane("inspect");
-    if (next.profile_id) setProfileId(next.profile_id);
+    if (next.profile_id) {
+      markUserProfileChoice();
+      setProfileId(next.profile_id);
+    }
     const sel = {};
     (next.findings || []).forEach((f) => {
       if (f.autofixable) sel[f.id] = true;
@@ -901,6 +915,7 @@ export default function App() {
   }
 
   async function onProfileChange(nextId) {
+    markUserProfileChoice();
     setEditRules(null);
     if (job) {
       if (busy || ["queued", "inspecting", "fixing"].includes(job.status)) return;
@@ -922,6 +937,7 @@ export default function App() {
 
   async function saveProfile() {
     if (busy || (job && ["queued", "inspecting", "fixing"].includes(job.status))) return;
+    markUserProfileChoice();
     const targetJob = job;
     const targetJobId = targetJob?.id ?? null;
     setBusy("儲存規則…");
@@ -1388,7 +1404,7 @@ export default function App() {
             {error ? <div className="banner banner-error">{error}</div> : null}
             <LandingSections onSelectPlan={startCheckout} busy={busy || payBusy} showIntro={false} paymentsEnabled={paymentsEnabled} />
             <OrdersPanel orders={orders} job={job} payBusy={payBusy} onBindOrder={bindUnfulfilledOrder} />
-            {pendingOrder && (pendingOrder.provider === "mock" || billingProvider === "mock") ? (
+            {paymentsEnabled && pendingOrder && (pendingOrder.provider === "mock" || billingProvider === "mock") ? (
               <div className="landing-checkout">
                 <h2>模擬付款</h2>
                 <p>
@@ -1510,6 +1526,17 @@ export default function App() {
               showIntro={false}
               paymentsEnabled={paymentsEnabled}
             />
+            {paymentsEnabled && pendingOrder && (pendingOrder.provider === "mock" || billingProvider === "mock") ? (
+              <div className="landing-checkout">
+                <h2>模擬付款</h2>
+                <p>
+                  已建立訂單，方案 {pendingOrder.plan_id === "season_pass" ? "論文季無限次" : "單次修復"}，金額 NT${pendingOrder.amount_twd}。
+                </p>
+                <button className="btn btn-accent" type="button" disabled={payBusy} onClick={() => mockPay(pendingOrder.id)}>
+                  {payBusy ? "模擬付款中…" : "模擬付款"}
+                </button>
+              </div>
+            ) : null}
             <p className="landing-more">
               想先了解規則或查各校論文？可到
               <a href="/guide">使用說明</a>
