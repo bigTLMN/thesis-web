@@ -52,6 +52,10 @@ def pages_root() -> Path:
     data = (os.environ.get("NDLTD_DATA_DIR") or "").strip()
     if data:
         return Path(data) / "seo_pages"
+    # 正式站的 SEO 頁放在 USB 持久目錄；存在時沿用正式站來源，否則退回 repo 內的 seo_pages。
+    persistent = default_data_dir() / "seo_pages"
+    if persistent.is_dir():
+        return persistent
     return (ROOT / "seo_pages").resolve()
 
 

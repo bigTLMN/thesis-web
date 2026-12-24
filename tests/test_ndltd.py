@@ -537,7 +537,8 @@ def test_ndltd_default_paths_use_persistent_dir(monkeypatch):
 
     repo_pages = Path(__file__).resolve().parents[1] / "seo_pages"
     assert default_data_dir() == Path("/mnt/usb/thesis-ndltd/data")
-    assert pages_root() == repo_pages.resolve()
+    persistent = Path("/mnt/usb/thesis-ndltd/data/seo_pages")
+    assert pages_root() == (persistent if persistent.is_dir() else repo_pages.resolve())
     assert resolve_db_path() == Path("/mnt/usb/thesis-ndltd/data/thesis_index.sqlite")
     assert resolve_trends_cache() == Path("/mnt/usb/thesis-ndltd/data/trends_cache.json")
 
