@@ -9,6 +9,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 REPO_PAGES = ROOT / "seo_pages"
 OG_IMAGE_FILE = ROOT / "app" / "assets" / "og-image.png"
+OG_IMAGE_URL = "https://thesis.tmfdesk.com/og-image.png?v=2"
+UNVERSIONED_OG_IMAGE_URL = "https://thesis.tmfdesk.com/og-image.png"
 NTU_SID = "s-0ae53f54ab"
 NTU_DID = "d-ae7e4d640e"
 TOPIC_SLUG = "da-xing-yu-yan-mo-xing"
@@ -42,6 +44,10 @@ def test_og_image_is_committed_1200x630_png(client):
     assert _png_size(response.content) == (1200, 630)
     assert len(response.content) > 8000
 
+    versioned = client.get("/og-image.png?v=2")
+    assert versioned.status_code == 200
+    assert versioned.content == committed
+
 
 def test_topics_canonical_and_sitemap_use_directory_url(client, repo_seo_pages):
     index = client.get("/topics/")
@@ -59,16 +65,20 @@ def test_topics_canonical_and_sitemap_use_directory_url(client, repo_seo_pages):
     assert topic.status_code == 200
     assert "topics/index.html" not in topic.text
     assert "https://thesis.tmfdesk.com/topics/" in topic.text
+    assert f'property="og:image" content="{OG_IMAGE_URL}"' in topic.text
+    assert f'name="twitter:image" content="{OG_IMAGE_URL}"' in topic.text
+    assert f'content="{UNVERSIONED_OG_IMAGE_URL}"' not in topic.text
 
 
 def test_schools_share_tags_and_directory_hrefs(client, repo_seo_pages):
     overview = client.get("/schools/")
     assert overview.status_code == 200
     html = overview.text
-    assert 'property="og:image" content="https://thesis.tmfdesk.com/og-image.png"' in html
+    assert f'property="og:image" content="{OG_IMAGE_URL}"' in html
     assert 'property="og:image:width" content="1200"' in html
     assert 'property="og:image:height" content="630"' in html
-    assert 'name="twitter:image" content="https://thesis.tmfdesk.com/og-image.png"' in html
+    assert f'name="twitter:image" content="{OG_IMAGE_URL}"' in html
+    assert f'content="{UNVERSIONED_OG_IMAGE_URL}"' not in html
     assert 'name="twitter:card" content="summary_large_image"' in html
     assert 'rel="apple-touch-icon"' in html
     assert 'href="/apple-touch-icon.png"' in html
@@ -79,13 +89,17 @@ def test_schools_share_tags_and_directory_hrefs(client, repo_seo_pages):
 
     school = client.get(f"/schools/{NTU_SID}/")
     assert school.status_code == 200
-    assert 'property="og:image"' in school.text
+    assert f'property="og:image" content="{OG_IMAGE_URL}"' in school.text
+    assert f'name="twitter:image" content="{OG_IMAGE_URL}"' in school.text
+    assert f'content="{UNVERSIONED_OG_IMAGE_URL}"' not in school.text
     assert 'name="twitter:card" content="summary_large_image"' in school.text
     assert f"/schools/{NTU_SID}/{NTU_DID}/index.html" not in school.text
 
     dept = client.get(f"/schools/{NTU_SID}/{NTU_DID}/")
     assert dept.status_code == 200
-    assert 'property="og:image"' in dept.text
+    assert f'property="og:image" content="{OG_IMAGE_URL}"' in dept.text
+    assert f'name="twitter:image" content="{OG_IMAGE_URL}"' in dept.text
+    assert f'content="{UNVERSIONED_OG_IMAGE_URL}"' not in dept.text
     assert 'rel="apple-touch-icon"' in dept.text
 
 
@@ -105,6 +119,25 @@ def test_school_index_html_urls_redirect_to_directory(client, repo_seo_pages):
     assert missing_dept.status_code == 404
 
 
+def test_ndltd_rewrite_versions_existing_share_image_urls():
+    from app.ndltd.pages import rewrite_html
+
+    html = (
+        "<html><head>"
+        f'<meta property="og:image" content="{UNVERSIONED_OG_IMAGE_URL}">'
+        f'<meta name="twitter:image" content="{UNVERSIONED_OG_IMAGE_URL}">'
+        "</head><body></body></html>"
+    )
+    rewritten = rewrite_html(html, "overview")
+    assert f'property="og:image" content="{OG_IMAGE_URL}"' in rewritten
+    assert f'name="twitter:image" content="{OG_IMAGE_URL}"' in rewritten
+    assert f'content="{UNVERSIONED_OG_IMAGE_URL}"' not in rewritten
+
+    already = rewrite_html(rewritten, "overview")
+    assert already.count(OG_IMAGE_URL) == rewritten.count(OG_IMAGE_URL)
+    assert f"{OG_IMAGE_URL}?v=2" not in already
+
+
 def test_spa_routes_have_own_title_and_canonical(client):
     cases = {
         "/guide": ("使用說明｜論文格式健檢", "https://thesis.tmfdesk.com/guide"),
@@ -115,6 +148,9 @@ def test_spa_routes_have_own_title_and_canonical(client):
     assert home.status_code == 200
     assert "<title>論文格式健檢</title>" in home.text
     assert 'rel="canonical" href="https://thesis.tmfdesk.com/"' in home.text
+    assert f'property="og:image" content="{OG_IMAGE_URL}"' in home.text
+    assert f'name="twitter:image" content="{OG_IMAGE_URL}"' in home.text
+    assert f'content="{UNVERSIONED_OG_IMAGE_URL}"' not in home.text
 
     for path, (title, canonical) in cases.items():
         response = client.get(path)
@@ -125,3 +161,6 @@ def test_spa_routes_have_own_title_and_canonical(client):
         assert "<title>論文格式健檢</title>" not in response.text, path
         assert 'rel="canonical" href="https://thesis.tmfdesk.com/"' not in response.text, path
         assert 'id="root"' in response.text, path
+        assert f'property="og:image" content="{OG_IMAGE_URL}"' in response.text, path
+        assert f'name="twitter:image" content="{OG_IMAGE_URL}"' in response.text, path
+        assert f'content="{UNVERSIONED_OG_IMAGE_URL}"' not in response.text, path

@@ -43,7 +43,16 @@ _TWITTER_CARD_RE = re.compile(
     r"""<meta\s+name\s*=\s*["']twitter:card["']\s+content\s*=\s*["'][^"']*["']\s*/?>""",
     re.I,
 )
-OG_IMAGE_URL = f"{SITE_ORIGIN}/og-image.png"
+OG_IMAGE_URL = f"{SITE_ORIGIN}/og-image.png?v=2"
+_SHARE_IMAGE_META_RE = re.compile(
+    r"""(<meta\b[^>]*\b(?:property|name)\s*=\s*["'](?:og:image|twitter:image)["'][^>]*\bcontent\s*=\s*["'])([^"']+)(["'][^>]*>)"""
+    r"""|(<meta\b[^>]*\bcontent\s*=\s*["'])([^"']+)(["'][^>]*\b(?:property|name)\s*=\s*["'](?:og:image|twitter:image)["'][^>]*>)""",
+    re.I,
+)
+_UNVERSIONED_OG_IMAGE_RE = re.compile(
+    r"""^(?:https://thesis\.tmfdesk\.com)?/og-image\.png(?:\?.*)?$""",
+    re.I,
+)
 _SHARE_HEAD_TAGS = (
     ("og:image:width", '<meta property="og:image:width" content="1200">'),
     ("og:image:height", '<meta property="og:image:height" content="630">'),
@@ -148,6 +157,21 @@ def _rewrite_school_index_hrefs(html: str) -> str:
     return html
 
 
+def _version_share_image_url(url: str) -> str:
+    if _UNVERSIONED_OG_IMAGE_RE.fullmatch(url.strip()) and url.strip() != OG_IMAGE_URL:
+        return OG_IMAGE_URL
+    return url
+
+
+def _rewrite_share_image_urls(html: str) -> str:
+    def replace(match: re.Match[str]) -> str:
+        if match.group(1) is not None:
+            return match.group(1) + _version_share_image_url(match.group(2)) + match.group(3)
+        return match.group(4) + _version_share_image_url(match.group(5)) + match.group(6)
+
+    return _SHARE_IMAGE_META_RE.sub(replace, html)
+
+
 def _ensure_share_head_tags(html: str) -> str:
     if _TWITTER_CARD_RE.search(html):
         html = _TWITTER_CARD_RE.sub('<meta name="twitter:card" content="summary_large_image">', html, count=1)
@@ -187,6 +211,7 @@ def rewrite_html(html: str, kind: str, school_id: str | None = None) -> str:
     html = html.replace("topics/index.html", "topics/")
     html = _rewrite_school_index_hrefs(html)
     html = _TRENDS_HREF_RE.sub(lambda match: f"href={match.group(1)}{_rewrite_trends_href(match.group(2))}{match.group(1)}", html)
+    html = _rewrite_share_image_urls(html)
     html = _ensure_share_head_tags(html)
     if "免費" not in html or "格式健檢" not in html:
         cta = (
