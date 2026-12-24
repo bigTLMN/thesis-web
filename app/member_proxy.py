@@ -12,7 +12,6 @@ FORWARD_REQUEST_HEADERS = (
     "Cookie",
     "Origin",
     "Content-Type",
-    "CF-Connecting-IP",
     "X-TMF-CSRF",
     "X-CSRF-Token",
     "Accept",
@@ -122,6 +121,11 @@ def _upstream_request_headers(request: Request) -> dict[str, str]:
         value = request.headers.get(name)
         if value and _safe_ascii_header(value):
             headers[name] = value
+    cf_ip = _safe_ascii_header(request.headers.get("CF-Connecting-IP") or "")
+    if cf_ip:
+        headers["X-TMF-Client-IP"] = cf_ip
+        existing_xff = _safe_ascii_header(request.headers.get("X-Forwarded-For") or "")
+        headers["X-Forwarded-For"] = f"{existing_xff}, {cf_ip}" if existing_xff else cf_ip
     headers["X-TMF-Site"] = member_site()
     headers["X-Forwarded-Host"] = member_forwarded_host()
     return headers

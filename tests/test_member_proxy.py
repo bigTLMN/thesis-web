@@ -147,7 +147,9 @@ def test_proxy_auth_register_forwards_headers_and_body(client, upstream):
         assert "tmf_member=cookie-value" in request.headers.get("cookie", "")
         assert request.headers["origin"] == "http://testserver"
         assert request.headers["content-type"] == "application/json"
-        assert request.headers["cf-connecting-ip"] == "203.0.113.9"
+        assert "cf-connecting-ip" not in request.headers
+        assert request.headers["x-tmf-client-ip"] == "203.0.113.9"
+        assert request.headers["x-forwarded-for"] == "203.0.113.9"
         assert request.headers["x-tmf-csrf"] == "csrf-token"
         return httpx.Response(201, json={"ok": True}, headers={"content-type": "application/json"})
 
