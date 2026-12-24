@@ -1,0 +1,460 @@
+from __future__ import annotations
+
+import asyncio
+import os
+import threading
+import time
+import uuid
+from collections import defaultdict, deque
+from pathlib import Path
+
+from fastapi import HTTPException
+from fastapi.responses import JSONResponse
+from starlette.requests import Request
+from starlette.types import ASGIApp, Receive, Scope, Send
+
+from app.anon import client_ip
+from app.config import (
+    DATA_DIR,
+    MAX_ORAL_JSON_REQUEST_BYTES,
+    MAX_UPLOAD_BYTES,
+    UPLOAD_DIR,
+    UPLOAD_QUOTA_BYTES,
+    UPLOAD_RATE_LIMIT,
+    UPLOAD_RATE_WINDOW_SEC,
+)
+
+MULTIPART_OVERHEAD_BYTES = 256 * 1024
+MAX_UPLOAD_REQUEST_BYTES = MAX_UPLOAD_BYTES + MULTIPART_OVERHEAD_BYTES
+MAX_DEMO_REQUEST_BYTES = 16 * 1024
+DEFAULT_MAX_CONCURRENT_UPLOADS = 2
+GUARDED_JOB_CREATE_PATHS = {"/api/jobs", "/api/jobs/demo"}
+ORAL_GENERATE_PATH = "/api/oral/generate"
+DEFAULT_UPLOAD_READ_TIMEOUT_SEC = 60.0
+UPLOAD_RETRY_AFTER_SEC = "2"
+REPLAY_CHUNK_BYTES = 64 * 1024
+
+_hits: dict[str, deque[float]] = defaultdict(deque)
+_lock = threading.Lock()
+_active_uploads = 0
+
+
+def upload_tmp_dir() -> Path:
+    path = DATA_DIR / "tmp"
+    path.mkdir(parents=True, exist_ok=True)
+    try:
+        path.chmod(0o700)
+    except OSError:
+        pass
+    return path
+
+
+def clear_upload_tmp() -> None:
+    path = upload_tmp_dir()
+    for item in path.iterdir():
+        try:
+            if item.is_file() or item.is_symlink():
+                item.unlink()
+        except FileNotFoundError:
+            continue
+
+
+def max_concurrent_uploads() -> int:
+    return max(int(os.environ.get("THESIS_UPLOAD_MAX_CONCURRENT", str(DEFAULT_MAX_CONCURRENT_UPLOADS))), 1)
+
+
+def upload_read_timeout_sec() -> float:
+    return max(float(os.environ.get("THESIS_UPLOAD_READ_TIMEOUT_SEC", str(DEFAULT_UPLOAD_READ_TIMEOUT_SEC))), 0.05)
+
+
+def reset_limits() -> None:
+    global _active_uploads
+    with _lock:
+        _hits.clear()
+        _active_uploads = 0
+
+
+def _try_begin_upload() -> bool:
+    global _active_uploads
+    with _lock:
+        if _active_uploads >= max_concurrent_uploads():
+            return False
+        _active_uploads += 1
+        return True
+
+
+def _end_upload() -> None:
+    global _active_uploads
+    with _lock:
+        _active_uploads = max(_active_uploads - 1, 0)
+
+
+def check_upload_rate(ip: str) -> None:
+    limit = int(os.environ.get("THESIS_UPLOAD_RATE_LIMIT", str(UPLOAD_RATE_LIMIT)))
+    window = float(os.environ.get("THESIS_UPLOAD_RATE_WINDOW_SEC", str(UPLOAD_RATE_WINDOW_SEC)))
+    now = time.time()
+    with _lock:
+        q = _hits[ip]
+        while q and now - q[0] > window:
+            q.popleft()
+        if len(q) >= limit:
+            raise HTTPException(status_code=429, detail="上傳次數過多，請稍後再試")
+        q.append(now)
+
+
+def uploads_usage_bytes() -> int:
+    total = 0
+    if not UPLOAD_DIR.exists():
+        return 0
+    for path in UPLOAD_DIR.rglob("*"):
+        if path.is_file():
+            try:
+                total += path.stat().st_size
+            except FileNotFoundError:
+                continue
+    return total
+
+
+def quota_limit_bytes() -> int:
+    return int(os.environ.get("THESIS_UPLOAD_QUOTA_BYTES", str(UPLOAD_QUOTA_BYTES)))
+
+
+def check_disk_quota(incoming_bytes: int = 0) -> None:
+    quota = quota_limit_bytes()
+    usage = uploads_usage_bytes()
+    incoming = max(int(incoming_bytes), 0)
+    if usage + incoming > quota:
+        raise HTTPException(status_code=507, detail="目前儲存空間已滿，請稍後再試或刪除不需要的檔案")
+
+
+class _PayloadTooLarge(Exception):
+    pass
+
+
+class _QuotaExceeded(Exception):
+    pass
+
+
+class _UploadTimeout(Exception):
+    pass
+
+
+class _ClientDisconnected(Exception):
+    pass
+
+
+async def _send_http_exception(
+    exc: HTTPException,
+    scope: Scope,
+    receive: Receive,
+    send: Send,
+    headers: dict[str, str] | None = None,
+) -> None:
+    response = JSONResponse({"detail": exc.detail}, status_code=exc.status_code, headers=headers)
+    await response(scope, receive, send)
+
+
+def _safe_unlink(path: Path | None) -> None:
+    if path is None:
+        return
+    try:
+        path.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+async def _stream_body_to_tmp(receive: Receive, limit: int, quota_remaining: int, timeout_sec: float) -> Path:
+    tmp_path = upload_tmp_dir() / f"{uuid.uuid4().hex}.part"
+    total = 0
+    deadline = time.monotonic() + timeout_sec
+    try:
+        with tmp_path.open("wb") as handle:
+            while True:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise _UploadTimeout()
+                try:
+                    message = await asyncio.wait_for(receive(), timeout=remaining)
+                except asyncio.TimeoutError as exc:
+                    raise _UploadTimeout() from exc
+                if message["type"] == "http.disconnect":
+                    raise _ClientDisconnected()
+                if message["type"] != "http.request":
+                    continue
+                body = message.get("body") or b""
+                total += len(body)
+                if total > limit:
+                    raise _PayloadTooLarge()
+                if total > quota_remaining:
+                    raise _QuotaExceeded()
+                if body:
+                    handle.write(body)
+                if not message.get("more_body"):
+                    handle.flush()
+                    return tmp_path
+    except Exception:
+        _safe_unlink(tmp_path)
+        raise
+
+
+def _replay_receive_file(path: Path, receive: Receive) -> Receive:
+    handle = path.open("rb")
+    finished = False
+
+    async def replay() -> dict:
+        nonlocal finished
+        if finished:
+            return await receive()
+        chunk = handle.read(REPLAY_CHUNK_BYTES)
+        if not chunk:
+            finished = True
+            handle.close()
+            return {"type": "http.request", "body": b"", "more_body": False}
+        nxt = handle.read(1)
+        if nxt:
+            handle.seek(-1, os.SEEK_CUR)
+            return {"type": "http.request", "body": chunk, "more_body": True}
+        finished = True
+        handle.close()
+        return {"type": "http.request", "body": chunk, "more_body": False}
+
+    return replay  # type: ignore[return-value]
+
+
+class UploadGuardMiddleware:
+    """Reject oversized or over-quota uploads before Starlette parses multipart."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        path = scope.get("path")
+        if scope["type"] != "http" or scope.get("method") != "POST":
+            await self.app(scope, receive, send)
+            return
+        if path == ORAL_GENERATE_PATH:
+            await self._guard_oral(scope, receive, send)
+            return
+        if path not in GUARDED_JOB_CREATE_PATHS:
+            await self.app(scope, receive, send)
+            return
+
+        is_demo = path == "/api/jobs/demo"
+        request_limit = MAX_DEMO_REQUEST_BYTES if is_demo else MAX_UPLOAD_REQUEST_BYTES
+        too_large_detail = "請求內容過大" if is_demo else "檔案超過 25MB 上限"
+
+        request = Request(scope, receive)
+        try:
+            check_upload_rate(client_ip(request))
+        except HTTPException as exc:
+            await _send_http_exception(exc, scope, receive, send)
+            return
+
+        headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope.get("headers", [])}
+        raw_length = headers.get("content-length")
+        declared = None
+        if raw_length is not None and raw_length.strip() != "":
+            try:
+                declared = int(raw_length)
+            except ValueError:
+                await _send_http_exception(
+                    HTTPException(status_code=400, detail="無效的 Content-Length"),
+                    scope,
+                    receive,
+                    send,
+                )
+                return
+            if declared < 0:
+                await _send_http_exception(
+                    HTTPException(status_code=400, detail="無效的 Content-Length"),
+                    scope,
+                    receive,
+                    send,
+                )
+                return
+
+        try:
+            if declared is not None:
+                check_disk_quota(declared)
+            else:
+                check_disk_quota(1)
+        except HTTPException as exc:
+            await _send_http_exception(exc, scope, receive, send)
+            return
+
+        if declared is not None and declared > request_limit:
+            await _send_http_exception(
+                HTTPException(status_code=413, detail=too_large_detail),
+                scope,
+                receive,
+                send,
+            )
+            return
+
+        if not _try_begin_upload():
+            await _send_http_exception(
+                HTTPException(status_code=503, detail="目前上傳人數較多，請稍後再試"),
+                scope,
+                receive,
+                send,
+                headers={"Retry-After": UPLOAD_RETRY_AFTER_SEC},
+            )
+            return
+
+        tmp_path: Path | None = None
+        try:
+            quota_remaining = max(quota_limit_bytes() - uploads_usage_bytes(), 0)
+            try:
+                tmp_path = await _stream_body_to_tmp(
+                    receive,
+                    request_limit,
+                    quota_remaining,
+                    upload_read_timeout_sec(),
+                )
+            except _PayloadTooLarge:
+                await _send_http_exception(
+                    HTTPException(status_code=413, detail=too_large_detail),
+                    scope,
+                    receive,
+                    send,
+                )
+                return
+            except _QuotaExceeded:
+                await _send_http_exception(
+                    HTTPException(status_code=507, detail="目前儲存空間已滿，請稍後再試或刪除不需要的檔案"),
+                    scope,
+                    receive,
+                    send,
+                )
+                return
+            except _UploadTimeout:
+                await _send_http_exception(
+                    HTTPException(status_code=408, detail="上傳逾時，請重試"),
+                    scope,
+                    receive,
+                    send,
+                )
+                return
+            except _ClientDisconnected:
+                return
+            size = tmp_path.stat().st_size if tmp_path.exists() else 0
+            try:
+                check_disk_quota(size)
+            except HTTPException as exc:
+                await _send_http_exception(exc, scope, receive, send)
+                return
+            await self.app(scope, _replay_receive_file(tmp_path, receive), send)
+        finally:
+            _safe_unlink(tmp_path)
+            _end_upload()
+
+    async def _guard_oral(self, scope: Scope, receive: Receive, send: Send) -> None:
+        headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope.get("headers", [])}
+        content_type = (headers.get("content-type") or "").lower()
+        is_json = "application/json" in content_type
+        request_limit = MAX_ORAL_JSON_REQUEST_BYTES if is_json else MAX_UPLOAD_REQUEST_BYTES
+        too_large_detail = "文字超過 20 萬字上限" if is_json else "檔案超過 25MB 上限"
+
+        request = Request(scope, receive)
+        try:
+            check_upload_rate(client_ip(request))
+        except HTTPException as exc:
+            await _send_http_exception(exc, scope, receive, send)
+            return
+
+        raw_length = headers.get("content-length")
+        declared = None
+        if raw_length is not None and raw_length.strip() != "":
+            try:
+                declared = int(raw_length)
+            except ValueError:
+                await _send_http_exception(
+                    HTTPException(status_code=400, detail="無效的 Content-Length"),
+                    scope,
+                    receive,
+                    send,
+                )
+                return
+            if declared < 0:
+                await _send_http_exception(
+                    HTTPException(status_code=400, detail="無效的 Content-Length"),
+                    scope,
+                    receive,
+                    send,
+                )
+                return
+
+        try:
+            if declared is not None:
+                check_disk_quota(declared)
+            else:
+                check_disk_quota(1)
+        except HTTPException as exc:
+            await _send_http_exception(exc, scope, receive, send)
+            return
+
+        if declared is not None and declared > request_limit:
+            await _send_http_exception(
+                HTTPException(status_code=413, detail=too_large_detail),
+                scope,
+                receive,
+                send,
+            )
+            return
+
+        if not _try_begin_upload():
+            await _send_http_exception(
+                HTTPException(status_code=503, detail="目前上傳人數較多，請稍後再試"),
+                scope,
+                receive,
+                send,
+                headers={"Retry-After": UPLOAD_RETRY_AFTER_SEC},
+            )
+            return
+
+        tmp_path: Path | None = None
+        try:
+            quota_remaining = max(quota_limit_bytes() - uploads_usage_bytes(), 0)
+            try:
+                tmp_path = await _stream_body_to_tmp(
+                    receive,
+                    request_limit,
+                    quota_remaining,
+                    upload_read_timeout_sec(),
+                )
+            except _PayloadTooLarge:
+                await _send_http_exception(
+                    HTTPException(status_code=413, detail=too_large_detail),
+                    scope,
+                    receive,
+                    send,
+                )
+                return
+            except _QuotaExceeded:
+                await _send_http_exception(
+                    HTTPException(status_code=507, detail="目前儲存空間已滿，請稍後再試或刪除不需要的檔案"),
+                    scope,
+                    receive,
+                    send,
+                )
+                return
+            except _UploadTimeout:
+                await _send_http_exception(
+                    HTTPException(status_code=408, detail="上傳逾時，請重試"),
+                    scope,
+                    receive,
+                    send,
+                )
+                return
+            except _ClientDisconnected:
+                return
+            size = tmp_path.stat().st_size if tmp_path.exists() else 0
+            try:
+                check_disk_quota(size)
+            except HTTPException as exc:
+                await _send_http_exception(exc, scope, receive, send)
+                return
+            await self.app(scope, _replay_receive_file(tmp_path, receive), send)
+        finally:
+            _safe_unlink(tmp_path)
+            _end_upload()

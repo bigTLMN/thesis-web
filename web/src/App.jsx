@@ -1,0 +1,1836 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { api, download, paymentRequiredMessage } from "./api.js";
+import { computeInlineDiff } from "./diff.js";
+import LandingSections from "./landing/LandingSections.jsx";
+import OralPanel from "./OralPanel.jsx";
+import OrdersPanel from "./OrdersPanel.jsx";
+import UnlockPanel from "./UnlockPanel.jsx";
+
+const STATUS_LABEL = {
+  queued: "排隊中",
+  inspecting: "健檢中",
+  ready: "健檢完成",
+  fixing: "修復中",
+  fixed: "已修復並複檢",
+  error: "發生錯誤",
+};
+
+const AI_MODES = [
+  { id: "academic", label: "學術語氣" },
+  { id: "concise", label: "精簡俐落" },
+  { id: "grammar", label: "修正文法" },
+  { id: "abstract_en", label: "摘要中翻英" },
+  { id: "critique", label: "文獻評析" },
+];
+
+const QUICK_REFINES = [
+  { id: "shorter", label: "更精簡", instruction: "請更精簡，刪去冗詞，保留原意與必要學術用語。" },
+  { id: "formal", label: "更正式", instruction: "請改為更正式的學術語氣，保持原意與專有名詞不變。" },
+  { id: "rephrase", label: "換個寫法", instruction: "請換一種寫法，保留完全相同的意思與專有名詞。" },
+];
+
+const FINDING_FILTERS = [
+  { id: "all", label: "全部" },
+  { id: "error", label: "錯誤" },
+  { id: "warn", label: "警告" },
+  { id: "autofix", label: "可自動修復" },
+];
+
+const SCHOOL_PRESETS = [
+  { id: "tw-thesis-default", label: "台灣碩論通用" },
+  { id: "ntu-thesis", label: "台大" },
+  { id: "nthu-thesis", label: "清大" },
+  { id: "nycu-thesis", label: "陽明交大" },
+  { id: "ncku-thesis", label: "成大" },
+  { id: "nccu-thesis", label: "政大" },
+];
+
+const MOBILE_PANES = [
+  { id: "body", label: "內文" },
+  { id: "inspect", label: "體檢與統計" },
+  { id: "outline", label: "大綱" },
+];
+
+const HEALTH_CATEGORY_MAP = {
+  page: "page",
+  fonts: "font",
+  font: "font",
+  headings: "heading",
+  heading: "heading",
+  body: "paragraph",
+  punct: "paragraph",
+  paragraph: "paragraph",
+};
+
+const RING_RADIUS = 34;
+const RING_CIRC = 2 * Math.PI * RING_RADIUS;
+const PENDING_ORDER_STORAGE_KEY = "thesis_monetization_pending_order_id";
+
+function readStoredOrderId() {
+  try {
+    return localStorage.getItem(PENDING_ORDER_STORAGE_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+function writeStoredOrderId(orderId) {
+  try {
+    if (orderId) localStorage.setItem(PENDING_ORDER_STORAGE_KEY, orderId);
+    else localStorage.removeItem(PENDING_ORDER_STORAGE_KEY);
+  } catch {
+    /* ignore private mode or quota errors */
+  }
+}
+
+function healthBucket(category) {
+  return HEALTH_CATEGORY_MAP[category] || "other";
+}
+
+function submitPaymentCheckout(checkout) {
+  if (!checkout || !checkout.action || !checkout.fields || typeof checkout.fields !== "object") {
+    return false;
+  }
+  const form = document.createElement("form");
+  form.method = String(checkout.method || "POST").toUpperCase();
+  form.action = checkout.action;
+  form.acceptCharset = "UTF-8";
+  form.style.display = "none";
+  Object.entries(checkout.fields).forEach(([name, value]) => {
+    const input = document.createElement("input");
+    input.type = "hidden";
+    input.name = name;
+    input.value = value == null ? "" : String(value);
+    form.appendChild(input);
+  });
+  document.body.appendChild(form);
+  form.submit();
+  return true;
+}
+
+function isReferencePreset(profile) {
+  if (!profile?.builtin) return false;
+  if (profile.id === "tw-thesis-default") return false;
+  return true;
+}
+
+function profileOptionLabel(profile) {
+  if (!profile) return "";
+  if (!profile.builtin) return profile.name;
+  return isReferencePreset(profile) ? `${profile.name}（參考預設）` : `${profile.name}（內建）`;
+}
+
+function friendlyAiError(err) {
+  const status = err.status;
+  const detail = err.message || "";
+  if (status === 429) return detail || "今日次數已用完或 AI 潤稿忙碌中，請稍後再試";
+  if (status === 503) return detail || "AI 學術潤稿目前暫停服務";
+  if (status === 400) return detail || "無法處理此段落，請確認內容後再試";
+  if (status === 409) return detail || "文件已更新，請重新執行 AI 潤稿後再套用";
+  if (status === 504) return detail || "AI 潤稿逾時，請稍後再試";
+  return detail || "AI 潤稿失敗，請稍後再試";
+}
+
+function isDocx(file) {
+  if (!file) return false;
+  const name = (file.name || "").toLowerCase();
+  return name.endsWith(".docx") || file.type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+}
+
+function paragraphWritable(para) {
+  if (!para) return false;
+  if (typeof para.writable === "boolean") return para.writable;
+  return Boolean(para.can_apply);
+}
+
+function clipSnippet(text, limit = 36) {
+  const compact = String(text || "").replace(/\s+/g, " ").trim();
+  if (compact.length <= limit) return compact;
+  return `${compact.slice(0, limit)}…`;
+}
+
+function InlineDiffView({ original, revised }) {
+  const parts = useMemo(
+    () => computeInlineDiff(original, revised),
+    [original, revised]
+  );
+  return (
+    <div className="ai-inline-diff" aria-label="行內差異">
+      {parts.map((part, index) => (
+        <span
+          key={`${part.type}-${index}`}
+          className={part.type === "del" ? "diff-del" : part.type === "ins" ? "diff-ins" : "diff-eq"}
+        >
+          {part.text}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+export default function App() {
+  const [boot, setBoot] = useState(true);
+  const [profiles, setProfiles] = useState([]);
+  const [profileId, setProfileId] = useState("tw-thesis-default");
+  const [job, setJob] = useState(null);
+  const [jobs, setJobs] = useState([]);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const [activePara, setActivePara] = useState(null);
+  const [selected, setSelected] = useState({});
+  const [editRules, setEditRules] = useState(null);
+  const [profileName, setProfileName] = useState("我的系所規則");
+  const [paragraphs, setParagraphs] = useState([]);
+  const [aiStatus, setAiStatus] = useState(null);
+  const [aiPanel, setAiPanel] = useState(null);
+  const [aiMode, setAiMode] = useState("academic");
+  const [aiCustom, setAiCustom] = useState("");
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiElapsed, setAiElapsed] = useState(0);
+  const [aiResult, setAiResult] = useState(null);
+  const [collected, setCollected] = useState([]);
+  const [aiNotice, setAiNotice] = useState("");
+  const [diffMode, setDiffMode] = useState("inline");
+  const [queueOpen, setQueueOpen] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [activeFindingId, setActiveFindingId] = useState(null);
+  const [findingFilter, setFindingFilter] = useState("all");
+  const [categoryFilter, setCategoryFilter] = useState(null);
+  const [customSelect, setCustomSelect] = useState(false);
+  const [openGuides, setOpenGuides] = useState({});
+  const [rightTab, setRightTab] = useState("findings");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchIndex, setSearchIndex] = useState(0);
+  const [mobilePane, setMobilePane] = useState("inspect");
+  const [entitlement, setEntitlement] = useState(null);
+  const [billingProvider, setBillingProvider] = useState("");
+  const [pendingOrder, setPendingOrder] = useState(null);
+  const [orders, setOrders] = useState([]);
+  const [payBusy, setPayBusy] = useState(false);
+  const [unlockEpoch, setUnlockEpoch] = useState(0);
+  const fileInputRef = useRef(null);
+  const jobIdRef = useRef(null);
+  const searchInputRef = useRef(null);
+
+  useEffect(() => {
+    api("/api/session")
+      .then(() => Promise.all([refreshProfiles(), refreshJobs(), refreshAiStatus(), refreshBilling(), restoreBillingOrders()]))
+      .catch((e) => setError(e.message))
+      .finally(() => setBoot(false));
+  }, []);
+
+  useEffect(() => {
+    if (!job || !["queued", "inspecting", "fixing"].includes(job.status)) return;
+    const polledId = job.id;
+    const t = setInterval(async () => {
+      try {
+        const next = await api(`/api/jobs/${polledId}`);
+        if (jobIdRef.current !== polledId) return;
+        commitJob(next);
+        if (!["queued", "inspecting", "fixing"].includes(next.status)) {
+          refreshJobs();
+          const sel = {};
+          (next.findings || []).forEach((f) => {
+            if (f.autofixable) sel[f.id] = true;
+          });
+          setSelected(sel);
+          loadParagraphs(next.id);
+          refreshEntitlement(next.id);
+        }
+      } catch (e) {
+        if (jobIdRef.current !== polledId) return;
+        setError(e.message);
+      }
+    }, 700);
+    return () => clearInterval(t);
+  }, [job]);
+
+  useEffect(() => {
+    if (!aiBusy) return undefined;
+    const started = Date.now();
+    setAiElapsed(0);
+    const t = setInterval(() => setAiElapsed(Math.floor((Date.now() - started) / 1000)), 500);
+    return () => clearInterval(t);
+  }, [aiBusy]);
+
+  useEffect(() => {
+    function onKey(ev) {
+      const target = ev.target;
+      const tag = target && target.tagName ? target.tagName : "";
+      const typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || Boolean(target?.isContentEditable);
+      if (ev.key === "/" && !typing && !ev.metaKey && !ev.ctrlKey && !ev.altKey) {
+        if (!job) return;
+        ev.preventDefault();
+        searchInputRef.current?.focus();
+        return;
+      }
+      if (ev.key === "Escape" && document.activeElement === searchInputRef.current) {
+        ev.preventDefault();
+        setSearchQuery("");
+        setSearchIndex(0);
+        searchInputRef.current?.blur();
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [job]);
+
+  useEffect(() => {
+    setSearchIndex(0);
+  }, [searchQuery, job?.id]);
+
+  const currentProfile = useMemo(
+    () => profiles.find((p) => p.id === profileId) || profiles[0],
+    [profiles, profileId]
+  );
+
+  const findingCounts = useMemo(() => {
+    const counts = { error: 0, warn: 0, info: 0, autofix: 0, total: 0 };
+    (job?.findings || []).forEach((f) => {
+      counts.total += 1;
+      if (counts[f.severity] != null) counts[f.severity] += 1;
+      if (f.autofixable) counts.autofix += 1;
+    });
+    return counts;
+  }, [job]);
+
+  const filteredFindings = useMemo(() => {
+    return (job?.findings || []).filter((f) => {
+      if (findingFilter === "error" && f.severity !== "error") return false;
+      if (findingFilter === "warn" && f.severity !== "warn") return false;
+      if (findingFilter === "autofix" && !f.autofixable) return false;
+      if (categoryFilter && healthBucket(f.category) !== categoryFilter) return false;
+      return true;
+    });
+  }, [job, findingFilter, categoryFilter]);
+
+  const activeFindingIndex = useMemo(
+    () => filteredFindings.findIndex((f) => f.id === activeFindingId),
+    [filteredFindings, activeFindingId]
+  );
+
+  const healthScore = job?.health_score || job?.fix_summary?.after_health_score || null;
+  const autofixableCount = findingCounts.autofix;
+  const selectedCount = Object.values(selected).filter(Boolean).length;
+  const fixBusy = Boolean(busy) || (job && ["queued", "inspecting", "fixing"].includes(job.status));
+  const fixSummary = job?.status === "fixed" ? job.fix_summary : null;
+  const diagnostics = job?.diagnostics || null;
+  const captionIssueCount = diagnostics?.captions?.issues?.length || 0;
+  const viewerParagraphs = useMemo(() => {
+    if (paragraphs.length) return paragraphs;
+    return (job?.preview || []).map((p) => ({
+      paragraph_index: p.index,
+      text: p.text,
+      is_heading: false,
+      can_apply: false,
+      apply_block_reason: null,
+      writable: false,
+      write_note: null,
+      chapter: p.chapter,
+      style: p.style,
+    }));
+  }, [paragraphs, job]);
+  const searchMatches = useMemo(() => {
+    const query = searchQuery.trim();
+    if (!query) return [];
+    const hash = query.match(/^#(\d+)$/);
+    if (hash) {
+      const idx = Number(hash[1]);
+      return viewerParagraphs.filter((p) => p.paragraph_index === idx).map((p) => p.paragraph_index);
+    }
+    const needle = query.toLowerCase();
+    return viewerParagraphs
+      .filter((p) => String(p.text || "").toLowerCase().includes(needle))
+      .map((p) => p.paragraph_index);
+  }, [viewerParagraphs, searchQuery]);
+  const activeSearchPara = searchMatches.length
+    ? searchMatches[Math.min(searchIndex, searchMatches.length - 1)]
+    : null;
+
+  useEffect(() => {
+    if (activeSearchPara == null) return;
+    setActivePara(activeSearchPara);
+    setMobilePane("body");
+    const el = document.getElementById(`p-${activeSearchPara}`);
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [activeSearchPara, searchQuery]);
+
+  async function refreshProfiles() {
+    const data = await api("/api/profiles");
+    setProfiles(data.profiles || []);
+  }
+  async function refreshJobs() {
+    const data = await api("/api/jobs");
+    setJobs(data.jobs || []);
+  }
+  async function refreshAiStatus() {
+    try {
+      const data = await api("/api/ai/status");
+      setAiStatus(data);
+    } catch {
+      setAiStatus(null);
+    }
+  }
+  async function refreshBilling() {
+    try {
+      const data = await api("/api/billing/plans");
+      setBillingProvider(data.provider || "");
+    } catch {
+      setBillingProvider("");
+    }
+    await refreshEntitlement(jobIdRef.current);
+    await refreshOrders();
+  }
+  async function refreshOrders() {
+    try {
+      const data = await api("/api/billing/orders");
+      setOrders(data.orders || []);
+      return data.orders || [];
+    } catch {
+      setOrders([]);
+      return [];
+    }
+  }
+  async function restoreBillingOrders() {
+    await refreshOrders();
+    const storedId = readStoredOrderId();
+    if (!storedId) return;
+    try {
+      const order = await api(`/api/billing/orders/${storedId}`);
+      if (order.status === "pending") {
+        setPendingOrder(order);
+      } else if (order.status === "paid_unfulfilled" && order.can_rebind) {
+        setAiNotice(order.fulfillment_note || "付款已完成，但原文件已不存在。請在「我的訂單」把未使用的單次修復權益套用到目前文件。");
+      } else if (order.status === "paid") {
+        await refreshEntitlement(jobIdRef.current);
+      }
+      if (order.status !== "pending" && order.status !== "paid_unfulfilled") {
+        writeStoredOrderId("");
+      }
+    } catch {
+      writeStoredOrderId("");
+    }
+  }
+  async function refreshEntitlement(jobId) {
+    try {
+      const query = jobId ? `?job_id=${encodeURIComponent(jobId)}` : "";
+      const data = await api(`/api/billing/entitlement${query}`);
+      if (jobId && jobIdRef.current && jobIdRef.current !== jobId) return data;
+      setEntitlement(data);
+      return data;
+    } catch {
+      setEntitlement(null);
+      return null;
+    }
+  }
+  function paymentHint(message) {
+    setError(message || "一鍵修復與下載需先解鎖。請選擇 NT$149 單次修復或 NT$399 論文季方案。");
+  }
+  function isUnlocked() {
+    return Boolean(entitlement?.can_download_fixed);
+  }
+  function requestUnlock() {
+    const targetId = job ? "unlock-panel-title" : "landing-plans";
+    document.getElementById(targetId)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (!job) {
+      paymentHint("請選擇 NT$149 單次修復（需先完成健檢）或 NT$399 論文季方案以解鎖。");
+    }
+  }
+  function commitJob(next) {
+    jobIdRef.current = next?.id ?? null;
+    setJob(next);
+  }
+
+  async function loadParagraphs(jobId) {
+    if (!jobId) {
+      setParagraphs([]);
+      return;
+    }
+    try {
+      const data = await api(`/api/jobs/${jobId}/paragraphs`);
+      if (jobIdRef.current !== jobId) return;
+      setParagraphs(data.paragraphs || []);
+    } catch (e) {
+      if (jobIdRef.current !== jobId) return;
+      if (e.status !== 403) setError(e.message);
+      setParagraphs([]);
+    }
+  }
+
+  async function enterCreatedJob(created) {
+    commitJob(created);
+    setParagraphs([]);
+    setSelected({});
+    setActivePara(null);
+    setActiveFindingId(null);
+    setFindingFilter("all");
+    setCategoryFilter(null);
+    setCustomSelect(false);
+    setOpenGuides({});
+    setAiPanel(null);
+    setAiResult(null);
+    setCollected([]);
+    setQueueOpen(false);
+    setDiffMode("inline");
+    setSearchQuery("");
+    setSearchIndex(0);
+    setRightTab("findings");
+    setMobilePane("inspect");
+    await refreshJobs();
+    await refreshEntitlement(created.id);
+    if (created.status === "ready" || created.status === "fixed") {
+      const sel = {};
+      (created.findings || []).forEach((f) => {
+        if (f.autofixable) sel[f.id] = true;
+      });
+      setSelected(sel);
+      await loadParagraphs(created.id);
+    }
+  }
+
+  async function uploadFile(file) {
+    if (!file) return;
+    if (!isDocx(file)) {
+      setError("請上傳 Word .docx 檔案");
+      return;
+    }
+    setError("");
+    setAiResult(null);
+    setCollected([]);
+    setAiPanel(null);
+    setBusy("上傳並健檢中…");
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("profile_id", profileId);
+      const created = await api("/api/jobs", { method: "POST", body: fd });
+      await enterCreatedJob(created);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function startDemo() {
+    if (busy) return;
+    setError("");
+    setAiResult(null);
+    setCollected([]);
+    setAiPanel(null);
+    setBusy("產生範例論文並健檢中…");
+    try {
+      const created = await api("/api/jobs/demo", {
+        method: "POST",
+        body: JSON.stringify({ profile_id: profileId }),
+      });
+      await enterCreatedJob(created);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function onUpload(ev) {
+    const file = ev.target.files?.[0];
+    ev.target.value = "";
+    await uploadFile(file);
+  }
+
+  async function runInspect() {
+    if (!job) return;
+    setBusy("重新健檢…");
+    try {
+      await api(`/api/jobs/${job.id}/inspect`, { method: "POST" });
+      commitJob({ ...job, status: "queued" });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function downloadFixed() {
+    if (!job) return;
+    try {
+      await download(`/api/jobs/${job.id}/download/fixed`, job.orig_name.replace(/\.docx$/i, "") + "_fixed.docx");
+    } catch (err) {
+      if (err.status === 402) {
+        paymentHint(paymentRequiredMessage(err));
+        await refreshEntitlement(job.id);
+        return;
+      }
+      if (!isUnlocked()) {
+        paymentHint("修復檔尚未解鎖。免費健檢可查看問題清單；請選擇 NT$149 單次修復或 NT$399 論文季方案後再下載。");
+        return;
+      }
+      setError(err.message || "下載失敗");
+    }
+  }
+
+  async function startCheckout(plan) {
+    const planId = plan?.planId || plan?.id;
+    if (!planId || planId === "free_check") {
+      if (!job) fileInputRef.current?.click();
+      return;
+    }
+    if (planId === "single_fix" && !job) {
+      paymentHint("單次修復需先上傳論文並完成免費健檢。你也可以先購買論文季無限次方案。");
+      return;
+    }
+    setPayBusy(true);
+    setError("");
+    try {
+      const order = await api("/api/billing/orders", {
+        method: "POST",
+        body: JSON.stringify({
+          plan_id: planId,
+          job_id: job?.id || null,
+        }),
+      });
+      setPendingOrder(order);
+      writeStoredOrderId(order.id);
+      await refreshOrders();
+      if (order.provider && order.provider !== "mock") {
+        if (!submitPaymentCheckout(order.checkout)) {
+          setError("訂單已建立，但尚未取得金流付款資料，請稍後再試。");
+        }
+      }
+    } catch (err) {
+      setError(err.message || "無法建立訂單，請稍後再試");
+    } finally {
+      setPayBusy(false);
+    }
+  }
+
+  async function mockPay(orderId) {
+    if (!orderId) return;
+    setPayBusy(true);
+    setError("");
+    try {
+      await api(`/api/billing/mock/pay/${orderId}`, { method: "POST" });
+      const next = await refreshEntitlement(job?.id || jobIdRef.current);
+      writeStoredOrderId("");
+      setPendingOrder(null);
+      await refreshOrders();
+      setUnlockEpoch((prev) => prev + 1);
+      if (next?.can_download_fixed) {
+        setAiNotice("已完成模擬付款，修復下載已解鎖。");
+      } else {
+        setAiNotice("已完成模擬付款，請確認解鎖狀態。");
+      }
+    } catch (err) {
+      setError(err.message || "模擬付款失敗，請稍後再試");
+    } finally {
+      setPayBusy(false);
+    }
+  }
+
+  async function bindUnfulfilledOrder(orderId) {
+    if (!orderId) return;
+    if (!job) {
+      setError("請先上傳並開啟一份文件，再套用單次修復權益。");
+      return;
+    }
+    setPayBusy(true);
+    setError("");
+    try {
+      await api(`/api/billing/orders/${orderId}/bind-job`, {
+        method: "POST",
+        body: JSON.stringify({ job_id: job.id }),
+      });
+      writeStoredOrderId("");
+      await refreshEntitlement(job.id);
+      await refreshOrders();
+      setUnlockEpoch((prev) => prev + 1);
+      setAiNotice("已將單次修復權益套用到目前文件。");
+    } catch (err) {
+      setError(err.message || "無法套用單次修復權益，請稍後再試");
+    } finally {
+      setPayBusy(false);
+    }
+  }
+
+  async function runUnlockFix() {
+    if (!job) return;
+    if (!isUnlocked()) {
+      paymentHint("尚未解鎖一鍵修復。請選擇 NT$149 單次修復或 NT$399 論文季方案。");
+      return;
+    }
+    const requestJobId = job.id;
+    setBusy("一鍵自動修復中…");
+    setError("");
+    try {
+      const result = await api(`/api/jobs/${requestJobId}/unlock-fix`, { method: "POST" });
+      if (jobIdRef.current !== requestJobId) return;
+      const next = result.job || await api(`/api/jobs/${requestJobId}`);
+      if (jobIdRef.current !== requestJobId) return;
+      commitJob(next);
+      const sel = {};
+      (next.findings || []).forEach((f) => {
+        if (f.autofixable) sel[f.id] = true;
+      });
+      setSelected(sel);
+      await loadParagraphs(next.id);
+      await refreshJobs();
+      if (next.status === "fixed" || result.status === "fixed") {
+        await download(
+          result.download_url || `/api/jobs/${requestJobId}/download/fixed`,
+          (next.orig_name || job.orig_name).replace(/\.docx$/i, "") + "_fixed.docx",
+        );
+      } else {
+        commitJob({ ...next, status: result.status || "queued" });
+      }
+    } catch (err) {
+      if (jobIdRef.current !== requestJobId) return;
+      if (err.status === 402) {
+        paymentHint(paymentRequiredMessage(err));
+        await refreshEntitlement(requestJobId);
+      } else {
+        setError(err.message);
+      }
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function runFix(mode = "all") {
+    if (!job) return;
+    if (!isUnlocked()) {
+      requestUnlock();
+      paymentHint("一鍵修復需先解鎖。請選擇 NT$149 單次修復或 NT$399 論文季方案。");
+      return;
+    }
+    const requestJobId = job.id;
+    const finding_ids = mode === "selected"
+      ? Object.entries(selected).filter(([, v]) => v).map(([k]) => k)
+      : (job.findings || []).filter((f) => f.autofixable).map((f) => f.id);
+    if (!finding_ids.length) return;
+    setBusy("一鍵修復中…");
+    try {
+      await api(`/api/jobs/${requestJobId}/fix`, {
+        method: "POST",
+        body: JSON.stringify({ finding_ids }),
+      });
+      if (jobIdRef.current !== requestJobId) return;
+      const next = await api(`/api/jobs/${requestJobId}`);
+      if (jobIdRef.current !== requestJobId) return;
+      commitJob(next);
+      const sel = {};
+      (next.findings || []).forEach((f) => {
+        if (f.autofixable) sel[f.id] = true;
+      });
+      setSelected(sel);
+      setCollected([]);
+      setQueueOpen(false);
+      setAiResult(null);
+      await loadParagraphs(next.id);
+      if (jobIdRef.current !== requestJobId) return;
+      await refreshJobs();
+    } catch (err) {
+      if (jobIdRef.current !== requestJobId) return;
+      if (err.status === 402) {
+        requestUnlock();
+        paymentHint(paymentRequiredMessage(err));
+        await refreshEntitlement(requestJobId);
+      } else {
+        setError(err.message);
+      }
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function removeJob() {
+    if (!job) return;
+    await api(`/api/jobs/${job.id}`, { method: "DELETE" });
+    commitJob(null);
+    setParagraphs([]);
+    setCollected([]);
+    setQueueOpen(false);
+    setAiResult(null);
+    setAiPanel(null);
+    setPendingOrder(null);
+    await refreshOrders();
+    setActiveFindingId(null);
+    setActivePara(null);
+    setCustomSelect(false);
+    setOpenGuides({});
+    setSearchQuery("");
+    setSearchIndex(0);
+    setRightTab("findings");
+    setMobilePane("inspect");
+    await refreshJobs();
+  }
+
+  async function openJob(id) {
+    const next = await api(`/api/jobs/${id}`);
+    commitJob(next);
+    setMobilePane("inspect");
+    if (next.profile_id) setProfileId(next.profile_id);
+    const sel = {};
+    (next.findings || []).forEach((f) => {
+      if (f.autofixable) sel[f.id] = true;
+    });
+    setSelected(sel);
+    setCollected([]);
+    setQueueOpen(false);
+    setDiffMode("inline");
+    setAiResult(null);
+    setAiPanel(null);
+    setActiveFindingId(null);
+    setFindingFilter("all");
+    setCategoryFilter(null);
+    setCustomSelect(false);
+    setOpenGuides({});
+    setSearchQuery("");
+    setSearchIndex(0);
+    await loadParagraphs(id);
+    await refreshAiStatus();
+    await refreshEntitlement(id);
+  }
+
+  async function reinspectJobWithProfile(targetJob, nextProfileId) {
+    const targetJobId = targetJob.id;
+    setBusy("依新規則重新健檢…");
+    setError("");
+    try {
+      await api(`/api/jobs/${targetJobId}/inspect`, {
+        method: "POST",
+        body: JSON.stringify({ profile_id: nextProfileId }),
+      });
+      if (jobIdRef.current !== targetJobId) return;
+      setProfileId(nextProfileId);
+      commitJob({ ...targetJob, status: "queued", profile_id: nextProfileId });
+      setActiveFindingId(null);
+      setActivePara(null);
+    } catch (err) {
+      if (jobIdRef.current !== targetJobId) return;
+      setError(err.message);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function onProfileChange(nextId) {
+    setEditRules(null);
+    if (job) {
+      if (busy || ["queued", "inspecting", "fixing"].includes(job.status)) return;
+      if (nextId === job.profile_id) {
+        setProfileId(nextId);
+        return;
+      }
+      await reinspectJobWithProfile(job, nextId);
+      return;
+    }
+    setProfileId(nextId);
+  }
+
+  function startEditProfile() {
+    if (!currentProfile) return;
+    setEditRules(JSON.parse(JSON.stringify(currentProfile.rules)));
+    setProfileName(currentProfile.builtin ? `${currentProfile.name}（自訂）` : currentProfile.name);
+  }
+
+  async function saveProfile() {
+    if (busy || (job && ["queued", "inspecting", "fixing"].includes(job.status))) return;
+    const targetJob = job;
+    const targetJobId = targetJob?.id ?? null;
+    setBusy("儲存規則…");
+    setError("");
+    try {
+      let nextProfileId = profileId;
+      if (currentProfile && !currentProfile.builtin) {
+        await api(`/api/profiles/${currentProfile.id}`, {
+          method: "PUT",
+          body: JSON.stringify({ name: profileName, base_id: "tw-thesis-default", rules: editRules }),
+        });
+        nextProfileId = currentProfile.id;
+      } else {
+        const created = await api("/api/profiles", {
+          method: "POST",
+          body: JSON.stringify({ name: profileName, base_id: "tw-thesis-default", rules: editRules }),
+        });
+        nextProfileId = created.id;
+      }
+      setEditRules(null);
+      await refreshProfiles();
+      if (targetJobId) {
+        if (jobIdRef.current !== targetJobId) return;
+        await reinspectJobWithProfile(targetJob, nextProfileId);
+        return;
+      }
+      setProfileId(nextProfileId);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  function openAiPanel(para) {
+    setAiPanel(para.paragraph_index);
+    setAiMode("academic");
+    setAiCustom("");
+    setAiNotice("");
+    setDiffMode("inline");
+    setError("");
+  }
+
+  async function runRewrite(customOverride) {
+    if (!job || aiPanel == null) return;
+    const requestJobId = job.id;
+    const instruction = (customOverride == null ? aiCustom : String(customOverride)).trim();
+    setAiBusy(true);
+    setAiNotice("");
+    setError("");
+    try {
+      const result = await api(`/api/jobs/${requestJobId}/rewrite`, {
+        method: "POST",
+        body: JSON.stringify({
+          paragraph_index: aiPanel,
+          mode: aiMode,
+          custom_instruction: instruction || null,
+        }),
+      });
+      if (jobIdRef.current !== requestJobId) return;
+      setAiResult(result);
+      setDiffMode("inline");
+      await refreshAiStatus();
+    } catch (err) {
+      if (jobIdRef.current !== requestJobId) return;
+      setError(friendlyAiError(err));
+    } finally {
+      setAiBusy(false);
+    }
+  }
+
+  function collectSuggestion() {
+    if (!aiResult || !aiResult.can_apply) return;
+    setCollected((prev) => {
+      const rest = prev.filter((item) => item.paragraph_index !== aiResult.paragraph_index);
+      return [...rest, aiResult];
+    });
+    setAiNotice("已加入寫回佇列");
+  }
+
+  function removeQueued(paragraphIndex) {
+    setCollected((prev) => prev.filter((item) => item.paragraph_index !== paragraphIndex));
+  }
+
+  async function copySuggestion(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setAiNotice("已複製改寫結果");
+    } catch {
+      setAiNotice("無法自動複製，請手動選取建議文字");
+    }
+  }
+
+  async function applyCollected() {
+    if (!job) return;
+    const ids = collected.filter((item) => item.can_apply).map((item) => item.rewrite_id);
+    if (!ids.length) {
+      setError("沒有可套用的潤稿結果");
+      return;
+    }
+    setBusy("批次寫回並下載 Word…");
+    try {
+      const result = await api(`/api/jobs/${job.id}/apply-ai`, {
+        method: "POST",
+        body: JSON.stringify({ rewrite_ids: ids }),
+      });
+      const next = await api(`/api/jobs/${job.id}`);
+      commitJob(next);
+      await loadParagraphs(job.id);
+      setCollected([]);
+      setQueueOpen(false);
+      setAiResult(null);
+      setAiNotice(`已寫回 ${result.applied} 段，正在下載 Word`);
+      await download(
+        result.download_url || `/api/jobs/${job.id}/download/fixed`,
+        result.filename || `${job.orig_name.replace(/\.docx$/i, "")}_fixed.docx`,
+      );
+    } catch (err) {
+      setError(err.status === 402 ? paymentRequiredMessage(err) : friendlyAiError(err));
+    } finally {
+      setBusy("");
+    }
+  }
+
+  function jumpToParagraph(para) {
+    setActivePara(para);
+    setMobilePane("body");
+    window.requestAnimationFrame(() => {
+      const el = document.getElementById(`p-${para}`);
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  }
+
+  function stepSearch(delta) {
+    if (!searchMatches.length) return;
+    setSearchIndex((prev) => (prev + delta + searchMatches.length) % searchMatches.length);
+  }
+
+  function activateFinding(finding) {
+    if (!finding) return;
+    setActiveFindingId(finding.id);
+    const para = finding.location?.paragraph;
+    if (para != null) {
+      jumpToParagraph(para);
+    }
+  }
+
+  function stepFinding(delta) {
+    if (!filteredFindings.length) return;
+    const current = activeFindingIndex >= 0 ? activeFindingIndex : delta > 0 ? -1 : 0;
+    const nextIndex = (current + delta + filteredFindings.length) % filteredFindings.length;
+    activateFinding(filteredFindings[nextIndex]);
+  }
+
+  function onDropzoneKey(ev) {
+    if (ev.key === "Enter" || ev.key === " ") {
+      ev.preventDefault();
+      fileInputRef.current?.click();
+    }
+  }
+
+  const previewParas = viewerParagraphs;
+  const queuedWrites = collected.filter((item) => item.can_apply);
+
+  const headerStatus = busy
+    || (job ? `${STATUS_LABEL[job.status] || job.status} · ${job.orig_name}` : "公開使用 · 上傳後即可健檢");
+  const statusTone = error ? "is-error" : busy || (job && ["queued", "inspecting", "fixing"].includes(job.status)) ? "is-busy" : job ? "is-ready" : "";
+
+  function renderProfileEditor() {
+    if (!editRules) return null;
+    return (
+      <div className="profile-form">
+        <label className="field-label">名稱</label>
+        <input value={profileName} onChange={(e) => setProfileName(e.target.value)} />
+        <div className="row">
+          <div>
+            <label className="field-label">上邊界 mm</label>
+            <input type="number" value={editRules.page.margin_top_mm} onChange={(e) => setEditRules({ ...editRules, page: { ...editRules.page, margin_top_mm: Number(e.target.value) } })} />
+          </div>
+          <div>
+            <label className="field-label">下邊界 mm</label>
+            <input type="number" value={editRules.page.margin_bottom_mm} onChange={(e) => setEditRules({ ...editRules, page: { ...editRules.page, margin_bottom_mm: Number(e.target.value) } })} />
+          </div>
+          <div>
+            <label className="field-label">左邊界 mm</label>
+            <input type="number" value={editRules.page.margin_left_mm} onChange={(e) => setEditRules({ ...editRules, page: { ...editRules.page, margin_left_mm: Number(e.target.value) } })} />
+          </div>
+          <div>
+            <label className="field-label">右邊界 mm</label>
+            <input type="number" value={editRules.page.margin_right_mm} onChange={(e) => setEditRules({ ...editRules, page: { ...editRules.page, margin_right_mm: Number(e.target.value) } })} />
+          </div>
+        </div>
+        <label className="field-label">中文字型</label>
+        <input value={editRules.fonts.eastAsia} onChange={(e) => setEditRules({ ...editRules, fonts: { ...editRules.fonts, eastAsia: e.target.value } })} />
+        <label className="field-label">英文字型</label>
+        <input value={editRules.fonts.ascii} onChange={(e) => setEditRules({ ...editRules, fonts: { ...editRules.fonts, ascii: e.target.value, hAnsi: e.target.value } })} />
+        <label className="field-label">內文字級 pt</label>
+        <input type="number" value={editRules.body.size_pt} onChange={(e) => setEditRules({ ...editRules, body: { ...editRules.body, size_pt: Number(e.target.value) } })} />
+        <label className="field-label">行距倍數</label>
+        <input type="number" step="0.1" value={editRules.body.line_spacing} onChange={(e) => setEditRules({ ...editRules, body: { ...editRules.body, line_spacing: Number(e.target.value) } })} />
+        <div className="toolbar">
+          <button className="btn btn-primary" type="button" disabled={Boolean(busy) || Boolean(job && ["queued", "inspecting", "fixing"].includes(job.status))} onClick={saveProfile}>儲存 profile</button>
+          <button className="btn btn-secondary" type="button" onClick={() => setEditRules(null)}>取消</button>
+        </div>
+      </div>
+    );
+  }
+
+  function renderProfilePicker(compact) {
+    return (
+      <div className={compact ? "profile-edit" : ""}>
+        {compact ? null : <label className="field-label" htmlFor="profile-select-hero">系所規則</label>}
+        <div className={compact ? "" : "profile-row"}>
+          <select
+            id={compact ? "profile-select-side" : "profile-select-hero"}
+            value={profileId}
+            disabled={Boolean(busy) || Boolean(job && ["queued", "inspecting", "fixing"].includes(job.status))}
+            onChange={(e) => onProfileChange(e.target.value)}
+          >
+            {profiles.map((p) => (
+              <option key={p.id} value={p.id}>{profileOptionLabel(p)}</option>
+            ))}
+          </select>
+          {!compact ? (
+            <button className="btn btn-secondary" type="button" onClick={startEditProfile}>複製／微調</button>
+          ) : null}
+        </div>
+        {compact ? (
+          <div className="toolbar">
+            <button className="btn btn-secondary" type="button" onClick={startEditProfile}>複製／微調</button>
+          </div>
+        ) : null}
+        {isReferencePreset(currentProfile) ? (
+          <p className="profile-hint">參考預設，可依系所規範微調</p>
+        ) : null}
+        {currentProfile?.rules?.description ? (
+          <p className="profile-desc">{currentProfile.rules.description}</p>
+        ) : null}
+        {renderProfileEditor()}
+      </div>
+    );
+  }
+
+  function renderSearchBar() {
+    const total = searchMatches.length;
+    const current = total ? Math.min(searchIndex, total - 1) + 1 : 0;
+    return (
+      <div className="doc-search">
+        <input
+          ref={searchInputRef}
+          className="doc-search-input"
+          type="search"
+          value={searchQuery}
+          placeholder="搜尋段落關鍵字或 #編號（按 / 快速搜尋）"
+          aria-label="搜尋段落關鍵字或編號"
+          onChange={(e) => setSearchQuery(e.target.value)}
+        />
+        <span className="doc-search-count">{total ? `${current} / ${total}` : "0 / 0"}</span>
+        <button className="btn btn-secondary btn-sm" type="button" disabled={!total} onClick={() => stepSearch(-1)}>上一個</button>
+        <button className="btn btn-secondary btn-sm" type="button" disabled={!total} onClick={() => stepSearch(1)}>下一個</button>
+      </div>
+    );
+  }
+
+  function renderDiagnosticsTab() {
+    const stats = diagnostics?.stats;
+    const captions = diagnostics?.captions;
+    if (!stats) {
+      return <p className="empty-note">健檢完成後會顯示章節字數與圖表編號檢查。</p>;
+    }
+    const issues = captions?.issues || [];
+    return (
+      <div className="diag-stack">
+        <section className="kpi-grid" aria-label="文件統計">
+          <article className="kpi-card">
+            <div className="kpi-label">總字數</div>
+            <div className="kpi-value">{stats.total_words || 0}</div>
+            <div className="kpi-sub">中文字 {stats.cjk_chars || 0} · 英文詞 {stats.en_words || 0}</div>
+          </article>
+          <article className="kpi-card">
+            <div className="kpi-label">預估頁數</div>
+            <div className="kpi-value">{stats.estimated_pages || 1}</div>
+            <div className="kpi-sub">約每頁 650 字</div>
+          </article>
+          <article className="kpi-card">
+            <div className="kpi-label">預估閱讀</div>
+            <div className="kpi-value">{stats.reading_minutes || 1}</div>
+            <div className="kpi-sub">分鐘</div>
+          </article>
+          <article className="kpi-card">
+            <div className="kpi-label">有效段落</div>
+            <div className="kpi-value">{stats.non_empty_paragraphs || 0}</div>
+            <div className="kpi-sub">非空白段落</div>
+          </article>
+        </section>
+
+        <section className="diag-card">
+          <h3 className="diag-card-title">章節字數分布</h3>
+          {(stats.chapters || []).length === 0 ? (
+            <p className="empty-note">尚未抽出可統計的章節標題。</p>
+          ) : (
+            <div className="chapter-stat-list">
+              {(stats.chapters || []).map((ch) => (
+                <button
+                  key={`${ch.start_paragraph}-${ch.title}`}
+                  type="button"
+                  className="chapter-stat"
+                  onClick={() => jumpToParagraph(ch.start_paragraph)}
+                >
+                  <span className="chapter-stat-head">
+                    <span className="chapter-stat-title">{ch.title}</span>
+                    <span className="chapter-stat-meta">{ch.total_words} 字 · {Number(ch.pct || 0).toFixed(1)}%</span>
+                  </span>
+                  <progress className="chapter-bar" max="100" value={Math.max(0, Math.min(100, Number(ch.pct) || 0))} />
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="diag-card">
+          <h3 className="diag-card-title">圖表編號連續性</h3>
+          <p className="diag-card-lead">圖 {captions?.figure_count || 0} · 表 {captions?.table_count || 0}</p>
+          {issues.length === 0 ? (
+            <span className="status-pill is-ok">圖表編號連續，未發現跳號或重號</span>
+          ) : (
+            <div className="caption-issue-list">
+              {issues.map((issue, index) => (
+                <button
+                  key={`${issue.kind}-${issue.series}-${issue.paragraph}-${index}`}
+                  type="button"
+                  className="caption-issue"
+                  onClick={() => jumpToParagraph(issue.paragraph)}
+                >
+                  <span className="badge warn">{issue.kind === "duplicate" ? "重號" : "跳號"}</span>
+                  <span className="caption-issue-text">{issue.message}</span>
+                  <span className="caption-issue-meta">段落 {issue.paragraph}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+    );
+  }
+
+  function renderHealthCard() {
+    if (!healthScore) return null;
+    const score = Number(healthScore.score) || 0;
+    const offset = RING_CIRC * (1 - Math.max(0, Math.min(100, score)) / 100);
+    const counts = healthScore.counts || findingCounts;
+    return (
+      <section className={`health-card grade-${healthScore.grade || "D"}`}>
+        <div className="health-card-top">
+          <div className="health-ring-wrap">
+            <svg className="health-ring" viewBox="0 0 88 88" aria-hidden="true">
+              <circle className="health-ring-track" cx="44" cy="44" r={RING_RADIUS} />
+              <circle
+                className="health-ring-value"
+                cx="44"
+                cy="44"
+                r={RING_RADIUS}
+                strokeDasharray={RING_CIRC}
+                strokeDashoffset={offset}
+              />
+            </svg>
+            <div className="health-ring-label">
+              <span className="health-score-num">{score}</span>
+              <span className="health-score-max">/ 100</span>
+            </div>
+          </div>
+          <div className="health-card-copy">
+            <div className="health-card-kicker">格式健康分數</div>
+            <div className="health-card-title-row">
+              <span className={`health-grade grade-${healthScore.grade || "D"}`}>{healthScore.grade}</span>
+              <span className="health-card-status">{healthScore.label}</span>
+            </div>
+            <p className="health-card-summary">
+              共 {counts.total || 0} 項 · 錯誤 {counts.error || 0} · 警告 {counts.warn || 0}
+            </p>
+          </div>
+        </div>
+        <div className="health-breakdown">
+          {(healthScore.breakdown || []).map((row) => (
+            <button
+              key={row.key}
+              type="button"
+              className={`health-chip ${categoryFilter === row.key ? "is-active" : ""}`}
+              onClick={() => {
+                setCategoryFilter((prev) => (prev === row.key ? null : row.key));
+                setActiveFindingId(null);
+              }}
+            >
+              <span className="health-chip-label">{row.label}</span>
+              <span className="health-chip-count">{row.count}</span>
+              <span className="health-chip-score">{row.score}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+    );
+  }
+
+  if (boot) {
+    return (
+      <div className="boot-wrap">
+        <span className="spinner" /> 載入中…
+      </div>
+    );
+  }
+
+  return (
+    <div className="app-shell">
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        onChange={onUpload}
+      />
+      <header className="app-header">
+        <div className="brand">
+          <span className="brand-mark" aria-hidden="true" />
+          <span className="brand-name">論文格式健檢</span>
+          <span className="brand-phase">Phase 2</span>
+        </div>
+        <div className="header-status" title={headerStatus}>
+          <span className={`status-dot ${statusTone}`} />
+          <span className="header-status-text">{headerStatus}</span>
+        </div>
+      </header>
+
+      {!job ? (
+        <section className="landing">
+          <div className="landing-inner">
+            <div className="hero-kicker">無需登入 · 檔案 7 天後自動清除</div>
+            <h1 className="hero-title">論文格式健檢</h1>
+            <p className="hero-lead">上傳 Word 論文，依系所規則檢查格式、保守修復，並可對單一段落做 AI 學術潤稿。原檔不會被覆寫。</p>
+
+            <div className="school-presets" role="listbox" aria-label="系所預設">
+              {SCHOOL_PRESETS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="option"
+                  aria-selected={profileId === item.id}
+                  className={`pill ${profileId === item.id ? "is-active" : ""}`}
+                  disabled={Boolean(busy)}
+                  onClick={() => onProfileChange(item.id)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+
+            {busy ? <div className="banner banner-busy"><span className="spinner" />{busy}</div> : null}
+            {error ? <div className="banner banner-error">{error}</div> : null}
+            {aiNotice ? <div className="banner banner-notice">{aiNotice}</div> : null}
+
+            <div className="upload-card">
+              <div
+                className={`dropzone ${dragging ? "is-active" : ""} ${busy ? "is-busy" : ""}`}
+                role="button"
+                tabIndex={0}
+                onClick={() => !busy && fileInputRef.current?.click()}
+                onKeyDown={onDropzoneKey}
+                onDragEnter={(ev) => { ev.preventDefault(); setDragging(true); }}
+                onDragOver={(ev) => { ev.preventDefault(); setDragging(true); }}
+                onDragLeave={(ev) => { ev.preventDefault(); setDragging(false); }}
+                onDrop={(ev) => {
+                  ev.preventDefault();
+                  setDragging(false);
+                  if (busy) return;
+                  uploadFile(ev.dataTransfer.files?.[0]);
+                }}
+              >
+                <div className="dropzone-icon" aria-hidden="true">↑</div>
+                <div className="dropzone-title">拖放 .docx 到這裡，或點擊選擇檔案</div>
+                <div className="dropzone-hint">上限 25MB · 僅接受 Word 文件</div>
+                <span className="btn btn-primary">選擇 .docx</span>
+              </div>
+              <div className="demo-cta-row">
+                <button
+                  className="btn btn-secondary"
+                  type="button"
+                  disabled={Boolean(busy)}
+                  onClick={startDemo}
+                >
+                  用範例論文試玩（免上傳）
+                </button>
+              </div>
+              {renderProfilePicker(false)}
+            </div>
+
+            <div className="steps">
+              <article className="step">
+                <div className="step-index">1</div>
+                <h3>上傳與健檢</h3>
+                <p>選擇系所模板後上傳，系統會抽出章節並標出格式問題。</p>
+              </article>
+              <article className="step">
+                <div className="step-index">2</div>
+                <h3>勾選修復</h3>
+                <p>只修復可安全自動處理的項目，並可下載新的 _fixed.docx。</p>
+              </article>
+              <article className="step">
+                <div className="step-index">3</div>
+                <h3>單段 AI 潤稿</h3>
+                <p>只送出你選取的段落，確認建議後再寫回 Word。</p>
+              </article>
+            </div>
+
+            {jobs.length ? (
+              <div className="recent-block">
+                <p className="section-kicker">我的文件</p>
+                <div className="recent-list">
+                  {jobs.map((j) => (
+                    <button key={j.id} className="job-item" type="button" onClick={() => openJob(j.id)}>
+                      <span className="job-name">{j.orig_name}</span>
+                      <span className="job-status">{STATUS_LABEL[j.status] || j.status}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            <LandingSections onSelectPlan={startCheckout} busy={busy || payBusy} />
+            <OrdersPanel orders={orders} job={job} payBusy={payBusy} onBindOrder={bindUnfulfilledOrder} />
+            {pendingOrder && (pendingOrder.provider === "mock" || billingProvider === "mock") ? (
+              <div className="landing-checkout">
+                <h2>模擬付款</h2>
+                <p>
+                  已建立訂單，方案 {pendingOrder.plan_id === "season_pass" ? "論文季無限次" : "單次修復"}，金額 NT${pendingOrder.amount_twd}。
+                </p>
+                <button className="btn btn-accent" type="button" disabled={payBusy} onClick={() => mockPay(pendingOrder.id)}>
+                  {payBusy ? "模擬付款中…" : "模擬付款"}
+                </button>
+              </div>
+            ) : null}
+            <OralPanel unlockEpoch={unlockEpoch} onNeedUnlock={requestUnlock} />
+          </div>
+        </section>
+      ) : (
+        <div className={`workspace pane-${mobilePane}`}>
+          <nav className="mobile-pane-switch" aria-label="工作區切換">
+            {MOBILE_PANES.map((pane) => (
+              <button
+                key={pane.id}
+                type="button"
+                className={`mobile-pane-btn ${mobilePane === pane.id ? "is-active" : ""}`}
+                aria-pressed={mobilePane === pane.id}
+                onClick={() => setMobilePane(pane.id)}
+              >
+                {pane.label}
+              </button>
+            ))}
+          </nav>
+          <aside className="col col-left">
+            <div className="sidebar-block">
+              <h2 className="sidebar-title">章節大綱</h2>
+              {(job?.outline || []).length === 0 ? <p className="empty-note">上傳文件後會依標題樣式抽出章節。</p> : null}
+              {(job?.outline || []).map((item) => (
+                <button
+                  key={`${item.paragraph}-${item.text}`}
+                  type="button"
+                  className={`outline-item ${activePara === item.paragraph ? "active" : ""}`}
+                  onClick={() => jumpToParagraph(item.paragraph)}
+                >
+                  <span className="lv">H{item.level}</span>
+                  {item.text}
+                </button>
+              ))}
+            </div>
+            <div className="sidebar-block">
+              <h2 className="sidebar-title">系所規則</h2>
+              {renderProfilePicker(true)}
+            </div>
+            <div className="sidebar-block">
+              <h2 className="sidebar-title">我的文件</h2>
+              {jobs.length === 0 ? <p className="empty-note">尚無最近文件。</p> : null}
+              {jobs.map((j) => (
+                <button
+                  key={j.id}
+                  type="button"
+                  className={`job-item ${job?.id === j.id ? "active" : ""}`}
+                  onClick={() => openJob(j.id)}
+                >
+                  <span className="job-name">{j.orig_name}</span>
+                  <span className="job-status">{STATUS_LABEL[j.status] || j.status}</span>
+                </button>
+              ))}
+            </div>
+          </aside>
+
+          <main className="col col-main">
+            <div className="preview-head">
+              <div>
+                <h2 className="preview-title">文件預覽與修復</h2>
+                <p className="doc-meta">
+                  <span>狀態：{STATUS_LABEL[job.status] || job.status}</span>
+                  <span>檔名：{job.orig_name}</span>
+                </p>
+              </div>
+            </div>
+            <div className="toolbar">
+              <button className="btn btn-primary" type="button" onClick={() => fileInputRef.current?.click()}>上傳 .docx</button>
+              <button className="btn btn-secondary" type="button" disabled={!job} onClick={runInspect}>執行健檢</button>
+              <button className="btn btn-primary" type="button" disabled={!job || (job.status !== "ready" && job.status !== "fixed") || (customSelect ? !selectedCount : !autofixableCount) || fixBusy} onClick={() => runFix(customSelect ? "selected" : "all")}>{customSelect ? `修復已選 (${selectedCount} 項)` : `一鍵全部安全修復 (${autofixableCount} 項)`}</button>
+              <button className="btn btn-secondary" type="button" disabled={!job} onClick={downloadFixed}>{isUnlocked() ? "下載 _fixed.docx" : "下載 _fixed.docx（鎖定）"}</button>
+              <button className="btn btn-danger" type="button" disabled={!job} onClick={removeJob}>刪除檔案</button>
+            </div>
+            {busy ? <div className="banner banner-busy"><span className="spinner" />{busy}</div> : null}
+            {error ? <div className="banner banner-error">{error}</div> : null}
+            {aiNotice ? <div className="banner banner-notice">{aiNotice}</div> : null}
+
+            <UnlockPanel
+              job={job}
+              entitlement={entitlement}
+              pendingOrder={pendingOrder}
+              billingProvider={billingProvider}
+              busy={busy}
+              payBusy={payBusy}
+              onSelectPlan={startCheckout}
+              onMockPay={mockPay}
+              onUnlockFix={runUnlockFix}
+              onDownloadFixed={downloadFixed}
+            />
+            <OrdersPanel orders={orders} job={job} payBusy={payBusy} onBindOrder={bindUnfulfilledOrder} />
+
+            <div className="ai-meta">
+              <p className="muted">僅送出您選取的單一段落進行 AI 潤稿，不傳送整份論文</p>
+              {aiStatus ? (
+                <span className="quota-badge">
+                  今日剩餘 {aiStatus.daily_remaining_session} 次（全站 {aiStatus.daily_remaining_global}）
+                  {aiStatus.enabled ? "" : " · 目前暫停"}
+                </span>
+              ) : null}
+            </div>
+
+            {queuedWrites.length ? (
+              <div className="queue-bar">
+                <div className="queue-bar-row">
+                  <span className="collect-count">待寫回佇列：{queuedWrites.length} 段</span>
+                  <button
+                    className="btn btn-secondary"
+                    type="button"
+                    aria-expanded={queueOpen}
+                    onClick={() => setQueueOpen((prev) => !prev)}
+                  >
+                    檢視佇列
+                  </button>
+                  <button className="btn btn-accent" type="button" disabled={Boolean(busy)} onClick={applyCollected}>
+                    批次寫回並下載 Word
+                  </button>
+                </div>
+                {queueOpen ? (
+                  <div className="queue-drawer" role="region" aria-label="待寫回佇列">
+                    {queuedWrites.map((item) => (
+                      <div className="queue-item" key={item.rewrite_id}>
+                        <div className="queue-item-copy">
+                          <div className="preview-meta">段落 {item.paragraph_index}</div>
+                          <div className="queue-item-snippet">
+                            {clipSnippet(item.original_text)} → {clipSnippet(item.suggested_text)}
+                          </div>
+                        </div>
+                        <button
+                          className="btn btn-secondary btn-sm"
+                          type="button"
+                          onClick={() => removeQueued(item.paragraph_index)}
+                        >
+                          移除
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
+            {renderSearchBar()}
+
+            {previewParas.length === 0 ? (
+              <div className="workspace-empty-preview">正在載入文件預覽…</div>
+            ) : null}
+
+            {previewParas.map((p) => {
+              const isSearchHit = searchMatches.includes(p.paragraph_index);
+              const isSearchActive = activeSearchPara === p.paragraph_index;
+              return (
+              <div
+                key={p.paragraph_index}
+                className={`preview-p ${p.is_heading ? "is-heading" : ""} ${activePara === p.paragraph_index ? "is-active para-highlighted" : ""} ${isSearchHit ? "is-search-hit" : ""} ${isSearchActive ? "is-search-active" : ""}`}
+                id={`p-${p.paragraph_index}`}
+              >
+                <div className="preview-meta">段落 {p.paragraph_index}{p.is_heading ? " · 標題" : ""}{p.style ? ` · ${p.style}` : ""}</div>
+                {p.text || "（空白段落）"}
+                {p.text && p.text.trim() ? (
+                  <div className="para-actions">
+                    <button className="btn btn-secondary btn-sm" type="button" onClick={() => openAiPanel(p)}>AI 學術潤稿</button>
+                  </div>
+                ) : null}
+                {aiPanel === p.paragraph_index ? (
+                  <div className="ai-panel">
+                    <div className="ai-panel-head">
+                      <span className="preview-meta">AI 學術潤稿 2.0</span>
+                      {paragraphWritable(p) ? (
+                        <span className="write-pill is-ok">可安全寫回 Word</span>
+                      ) : (
+                        <span className="write-pill is-copy" title={p.write_note || ""}>僅供參考複製：含超連結或功能變數</span>
+                      )}
+                    </div>
+                    <label className="field-label">潤稿模式</label>
+                    <div className="mode-pills" role="radiogroup" aria-label="潤稿模式">
+                      {AI_MODES.map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={aiMode === m.id}
+                          className={`pill ${aiMode === m.id ? "is-active" : ""}`}
+                          disabled={aiBusy}
+                          onClick={() => setAiMode(m.id)}
+                        >
+                          {m.label}
+                        </button>
+                      ))}
+                    </div>
+                    <label className="field-label">附加說明（選填，最多 300 字）</label>
+                    <textarea rows={2} maxLength={300} value={aiCustom} onChange={(e) => setAiCustom(e.target.value)} disabled={aiBusy} />
+                    <div className="toolbar">
+                      <button className="btn btn-primary" type="button" disabled={aiBusy || aiStatus?.enabled === false} onClick={() => runRewrite()}>
+                        {aiBusy ? "潤稿中…" : "開始潤稿"}
+                      </button>
+                      <button className="btn btn-secondary" type="button" disabled={aiBusy} onClick={() => setAiPanel(null)}>關閉</button>
+                    </div>
+                    {aiBusy ? (
+                      <p className="muted ai-wait">
+                        <span className="spinner" /> 可能需要 15–60 秒，已等待 {aiElapsed} 秒
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
+                {aiResult && aiResult.paragraph_index === p.paragraph_index ? (
+                  <div className="ai-result">
+                    <div className="ai-result-head">
+                      <div className="diff-toggle" role="tablist" aria-label="差異檢視">
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={diffMode === "inline"}
+                          className={`seg-tab ${diffMode === "inline" ? "is-active" : ""}`}
+                          onClick={() => setDiffMode("inline")}
+                        >
+                          行內差異
+                        </button>
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={diffMode === "side"}
+                          className={`seg-tab ${diffMode === "side" ? "is-active" : ""}`}
+                          onClick={() => setDiffMode("side")}
+                        >
+                          左右對照
+                        </button>
+                      </div>
+                      {aiResult.can_apply ? (
+                        <span className="write-pill is-ok">可安全寫回 Word</span>
+                      ) : (
+                        <span className="write-pill is-copy">僅供參考複製：含超連結或功能變數</span>
+                      )}
+                    </div>
+                    {diffMode === "inline" ? (
+                      <InlineDiffView original={aiResult.original_text} revised={aiResult.suggested_text} />
+                    ) : (
+                      <div className="ai-compare">
+                        <div>
+                          <div className="preview-meta">原文</div>
+                          <div>{aiResult.original_text}</div>
+                        </div>
+                        <div className="is-suggest">
+                          <div className="preview-meta">AI 建議</div>
+                          <div>{aiResult.suggested_text}</div>
+                        </div>
+                      </div>
+                    )}
+                    {!aiBusy ? (
+                      <div className="refine-chips" aria-label="快速再潤稿">
+                        {QUICK_REFINES.map((chip) => (
+                          <button
+                            key={chip.id}
+                            type="button"
+                            className="refine-chip"
+                            disabled={aiBusy || aiStatus?.enabled === false}
+                            onClick={() => runRewrite(chip.instruction)}
+                          >
+                            {chip.label}
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
+                    <div className="toolbar">
+                      <button
+                        className={aiResult.can_apply ? "btn btn-secondary" : "btn btn-primary"}
+                        type="button"
+                        onClick={() => copySuggestion(aiResult.suggested_text)}
+                      >
+                        複製改寫結果
+                      </button>
+                      {aiResult.can_apply ? (
+                        <button className="btn btn-secondary" type="button" onClick={collectSuggestion}>
+                          加入寫回佇列
+                        </button>
+                      ) : null}
+                    </div>
+                    {!aiResult.can_apply && aiResult.apply_block_reason ? <p className="muted">{aiResult.apply_block_reason}</p> : null}
+                  </div>
+                ) : null}
+              </div>
+              );
+            })}
+          </main>
+
+          <aside className="col col-right">
+            <h2 className="sidebar-title">格式健檢結果</h2>
+            <div className="right-tabs" role="tablist" aria-label="右側面板">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={rightTab === "findings"}
+                className={`seg-tab ${rightTab === "findings" ? "is-active" : ""}`}
+                onClick={() => setRightTab("findings")}
+              >
+                格式體檢
+                <span className="seg-tab-badge">{findingCounts.total}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={rightTab === "stats"}
+                className={`seg-tab ${rightTab === "stats" ? "is-active" : ""}`}
+                onClick={() => setRightTab("stats")}
+              >
+                結構統計
+                {captionIssueCount > 0 ? <span className="seg-tab-badge is-warn">{captionIssueCount}</span> : null}
+              </button>
+            </div>
+            {rightTab === "stats" ? renderDiagnosticsTab() : (
+            <>
+            {renderHealthCard()}
+            {fixSummary ? (
+              <section className="fix-summary-card">
+                <div className="fix-summary-kicker">修復結果</div>
+                <p className="fix-summary-score">
+                  {fixSummary.score_delta
+                    ? `健康度 ${fixSummary.before_score} → ${fixSummary.after_score} (${fixSummary.score_delta > 0 ? "+" : ""}${fixSummary.score_delta})`
+                    : `已安全修復 ${fixSummary.applied_count} 項`}
+                </p>
+                <p className="fix-summary-counts">
+                  已套用 {fixSummary.applied_count} 項安全修復 · 剩餘 {fixSummary.remaining_manual_count} 項待手動微調
+                </p>
+                <button
+                  className="btn btn-primary"
+                  type="button"
+                  disabled={!job}
+                  onClick={downloadFixed}
+                >
+                  {isUnlocked() ? "下載已修復 Word (.docx)" : "下載已修復 Word（鎖定）"}
+                </button>
+              </section>
+            ) : null}
+            <div className="findings-action-bar">
+              <button
+                className="btn btn-primary"
+                type="button"
+                disabled={!job || (job.status !== "ready" && job.status !== "fixed") || !autofixableCount || fixBusy}
+                onClick={() => runFix("all")}
+              >
+                一鍵全部安全修復 ({autofixableCount} 項)
+              </button>
+              <button
+                className={`btn btn-ghost ${customSelect ? "is-active" : ""}`}
+                type="button"
+                onClick={() => setCustomSelect((prev) => !prev)}
+              >
+                自選項目
+              </button>
+              {customSelect ? (
+                <button
+                  className="btn btn-secondary"
+                  type="button"
+                  disabled={!job || (job.status !== "ready" && job.status !== "fixed") || !selectedCount || fixBusy}
+                  onClick={() => runFix("selected")}
+                >
+                  修復已選 ({selectedCount} 項)
+                </button>
+              ) : null}
+            </div>
+            {findingCounts.total ? (
+              <div className="findings-summary">
+                <span className="stat-chip"><span className="stat-num">{findingCounts.total}</span> 項</span>
+                <span className="stat-chip"><span className="stat-num">{findingCounts.error}</span> 錯誤</span>
+                <span className="stat-chip"><span className="stat-num">{findingCounts.warn}</span> 警告</span>
+              </div>
+            ) : null}
+            <div className="filter-bar" role="toolbar" aria-label="問題篩選">
+              {FINDING_FILTERS.map((item) => {
+                const count = item.id === "all"
+                  ? findingCounts.total
+                  : item.id === "autofix"
+                    ? findingCounts.autofix
+                    : findingCounts[item.id];
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`filter-chip ${findingFilter === item.id ? "is-active" : ""}`}
+                    onClick={() => {
+                      setFindingFilter(item.id);
+                      setActiveFindingId(null);
+                    }}
+                  >
+                    {item.label}
+                    <span className="filter-chip-count">{count}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="issue-stepper">
+              <button className="btn btn-secondary btn-sm" type="button" disabled={!filteredFindings.length} onClick={() => stepFinding(-1)}>上一個</button>
+              <span className="issue-stepper-index">
+                {filteredFindings.length
+                  ? `${activeFindingIndex >= 0 ? activeFindingIndex + 1 : 0} / ${filteredFindings.length}`
+                  : "0 / 0"}
+              </span>
+              <button className="btn btn-secondary btn-sm" type="button" disabled={!filteredFindings.length} onClick={() => stepFinding(1)}>下一個</button>
+            </div>
+            {(job?.findings || []).length === 0 ? <p className="empty-note">尚無結果。</p> : null}
+            {(job?.findings || []).length > 0 && filteredFindings.length === 0 ? (
+              <p className="empty-note">此篩選沒有符合的項目。</p>
+            ) : null}
+            {filteredFindings.map((f) => (
+              <article
+                className={`finding ${activeFindingId === f.id ? "is-active" : ""}`}
+                key={f.id}
+                onClick={() => activateFinding(f)}
+              >
+                <header>
+                  <span className={`badge ${f.severity}`}>{f.severity}</span>
+                  {f.location?.paragraph == null ? <span className="badge doc-wide">全文件規則</span> : null}
+                  {f.autofixable && customSelect ? (
+                    <label className="fix-check" onClick={(ev) => ev.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        checked={!!selected[f.id]}
+                        onChange={(e) => setSelected({ ...selected, [f.id]: e.target.checked })}
+                      />
+                      修復
+                    </label>
+                  ) : !f.autofixable ? <span className="muted">僅標記</span> : null}
+                </header>
+                <p>{f.message}</p>
+                <div className="finding-meta">
+                  {f.category}
+                  {f.location?.paragraph != null ? ` · 段落 ${f.location.paragraph}` : ""}
+                  {f.location?.chapter ? ` · ${f.location.chapter}` : ""}
+                  {f.current ? <> · 目前：<span className="diff">{f.current}</span></> : null}
+                  {f.expected ? <> · 規則：<span className="diff">{f.expected}</span></> : null}
+                </div>
+                {!f.autofixable && Array.isArray(f.manual_guide) && f.manual_guide.length ? (
+                  <div className="manual-guide" onClick={(ev) => ev.stopPropagation()}>
+                    <button
+                      className="btn btn-ghost btn-sm manual-guide-toggle"
+                      type="button"
+                      aria-expanded={!!openGuides[f.id]}
+                      onClick={() => setOpenGuides((prev) => ({ ...prev, [f.id]: !prev[f.id] }))}
+                    >
+                      Word 手動處理步驟 {openGuides[f.id] ? "▴" : "▾"}
+                    </button>
+                    {openGuides[f.id] ? (
+                      <ol className="manual-guide-list">
+                        {f.manual_guide.map((step, index) => (
+                          <li key={`${f.id}-guide-${index}`}>{step}</li>
+                        ))}
+                      </ol>
+                    ) : null}
+                  </div>
+                ) : null}
+              </article>
+            ))}
+            </>
+            )}
+            <div className="workspace-oral">
+              <OralPanel unlockEpoch={unlockEpoch} onNeedUnlock={requestUnlock} />
+            </div>
+          </aside>
+        </div>
+      )}
+    </div>
+  );
+}

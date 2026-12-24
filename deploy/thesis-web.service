@@ -1,0 +1,25 @@
+[Unit]
+Description=Thesis format checker (127.0.0.1:8798)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=thesis
+Group=thesis
+WorkingDirectory=/opt/thesis-web
+Environment=THESIS_ROOT=/opt/thesis-web
+Environment=THESIS_COOKIE_SECURE=1
+ExecStart=/opt/thesis-web/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8798 --workers 1 --proxy-headers --forwarded-allow-ips 127.0.0.1
+Restart=on-failure
+RestartSec=3
+MemoryMax=512M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/opt/thesis-web/data
+ReadOnlyPaths=/opt/thesis-web
+
+[Install]
+WantedBy=multi-user.target

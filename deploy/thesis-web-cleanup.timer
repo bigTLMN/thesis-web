@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily cleanup of thesis-web files older than 7 days
+
+[Timer]
+OnCalendar=*-*-* 03:20:00
+Persistent=true
+RandomizedDelaySec=10m
+
+[Install]
+WantedBy=timers.target

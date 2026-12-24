@@ -1,0 +1,1034 @@
+from __future__ import annotations
+
+import json
+import time
+import uuid
+from pathlib import Path
+from typing import Any, Literal
+from urllib.parse import parse_qsl
+
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.exception_handlers import http_exception_handler
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from starlette.concurrency import run_in_threadpool
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from app.ai_jobs import ai_status, apply_ai_rewrites, paragraphs_for_job, rewrite_paragraph
+from app.anon import (
+    check_origin,
+    client_ip,
+    ensure_anon_session,
+    pending_checkout_ttl_seconds,
+    refresh_anon_cookie_after_payment,
+    refresh_anon_session_cookie,
+    require_anon_session,
+    set_anon_cookie,
+)
+from app.auth import (
+    check_csrf,
+    clear_session_cookie,
+    ensure_invites,
+    get_session,
+    login,
+    logout,
+    public_user,
+    require_user,
+    set_session_cookie,
+)
+from app.config import (
+    AUTH_REQUIRED,
+    MAX_ORAL_TEXT_CHARS,
+    MAX_PAYMENT_CALLBACK_BYTES,
+    MAX_PAYMENT_CALLBACK_FIELDS,
+    MAX_UPLOAD_BYTES,
+    WEB_DIST,
+)
+from app.db import connect, dumps, init_db, loads, row_to_dict, tx, utcnow
+from app.engine.demo import DEMO_FILENAME, build_demo_thesis_bytes
+from app.engine.profile import BUILTIN_ORDER, DEFAULT_PROFILE_ID, list_profiles, load_builtin, sanitize_rules
+from app.engine.safety import DocxSafetyError
+from app.limits import UploadGuardMiddleware, check_disk_quota, clear_upload_tmp
+from app.oral import extract_docx_text, extract_txt_text, generate_oral_questions
+from app.payments.plans import public_plans
+from app.payments.provider import get_provider, require_configured_provider, require_provider_ready
+from app.payments.store import (
+    bind_unfulfilled_single_fix,
+    can_download_fixed,
+    cancel_order,
+    create_order,
+    entitlement_status,
+    get_order,
+    get_order_for_owner,
+    grant_paid_order,
+    job_has_pending_single_fix,
+    list_orders_for_owner,
+    mark_single_fix_used,
+    payment_required_payload,
+)
+from app.seo import ROBOTS_TXT, SITEMAP_XML, favicon_ico, og_image_png
+from app.worker import (
+    create_job,
+    delete_job,
+    enqueue,
+    latest_fixed_path,
+    get_job,
+    list_jobs,
+    load_profile_rules,
+    orig_path,
+    report_path,
+    resolve_fix_selection,
+    start_worker,
+    wait_idle,
+    ensure_identity_fixed,
+)
+
+app = FastAPI(title="論文格式健檢", docs_url=None, redoc_url=None, openapi_url=None)
+
+
+class LoginBody(BaseModel):
+    account: str = Field(min_length=1, max_length=120)
+    pin: str = Field(default="", max_length=32)
+
+
+class FixBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    finding_ids: list[str] = Field(min_length=1)
+
+    @field_validator("finding_ids")
+    @classmethod
+    def _finding_ids_nonempty_strings(cls, value: list[str]) -> list[str]:
+        cleaned = [item.strip() for item in value]
+        if not cleaned or any(not item for item in cleaned):
+            raise ValueError("finding_ids 必須是非空字串陣列")
+        return cleaned
+
+
+class ProfileBody(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    base_id: str = DEFAULT_PROFILE_ID
+    rules: dict[str, Any]
+
+
+class InspectBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    profile_id: str | None = Field(default=None, max_length=80)
+
+
+class DemoBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    profile_id: str | None = Field(default=None, max_length=80)
+
+
+class RewriteBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    paragraph_index: int = Field(ge=0)
+    mode: Literal["academic", "concise", "grammar", "abstract_en", "critique"]
+    custom_instruction: str | None = Field(default=None, max_length=300)
+
+
+class ApplyAiBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    rewrite_ids: list[str] = Field(min_length=1)
+
+    @field_validator("rewrite_ids")
+    @classmethod
+    def _rewrite_ids_nonempty_strings(cls, value: list[str]) -> list[str]:
+        cleaned = [item.strip() for item in value]
+        if not cleaned or any(not item for item in cleaned):
+            raise ValueError("rewrite_ids 必須是非空字串陣列")
+        return cleaned
+
+
+class OrderBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    plan_id: str = Field(min_length=1, max_length=40)
+    job_id: str | None = Field(default=None, max_length=32)
+
+
+class BindJobBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    job_id: str = Field(min_length=32, max_length=32)
+
+
+class OralJsonBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    text: str = Field(min_length=1)
+
+
+@app.on_event("startup")
+def _startup() -> None:
+    init_db()
+    clear_upload_tmp()
+    if AUTH_REQUIRED:
+        ensure_invites()
+    _ensure_builtin_profile()
+    start_worker()
+
+
+def _ensure_builtin_profile() -> None:
+    builtins = list_profiles() or [load_builtin()]
+    for builtin in builtins:
+        row = connect().execute("SELECT id, owner_id FROM profiles WHERE id = ?", (builtin["id"],)).fetchone()
+        if row:
+            if row["owner_id"] is None:
+                with tx() as db:
+                    db.execute(
+                        "UPDATE profiles SET name = ?, rules_json = ?, updated_at = ? WHERE id = ? AND owner_id IS NULL",
+                        (builtin["name"], dumps(builtin), utcnow(), builtin["id"]),
+                    )
+            continue
+        with tx() as db:
+            db.execute(
+                """
+                INSERT INTO profiles (id, owner_id, name, base_id, rules_json, updated_at)
+                VALUES (?, NULL, ?, NULL, ?, ?)
+                """,
+                (builtin["id"], builtin["name"], dumps(builtin), utcnow()),
+            )
+
+
+def _owner_id(request: Request) -> str:
+    if AUTH_REQUIRED:
+        return require_user(request)["id"]
+    return require_anon_session(request)["id"]
+
+
+@app.middleware("http")
+async def security_middleware(request: Request, call_next):
+    path = request.url.path
+    request.state.new_anon_token = None
+    try:
+        payment_callbacks = {"/api/billing/callback/ecpay", "/api/billing/callback/newebpay"}
+        payment_returns = {"/api/billing/return/ecpay", "/api/billing/return/newebpay"}
+        payment_public = payment_callbacks | payment_returns
+        auth_exempt = {"/api/auth/login", "/api/auth/status"} | payment_public
+        if AUTH_REQUIRED:
+            if path.startswith("/api/") and path not in auth_exempt:
+                require_user(request)
+                check_csrf(request)
+            elif path.startswith("/api/auth/login") and request.method == "POST":
+                check_csrf(request)
+        else:
+            if path == "/" or path.startswith("/api/"):
+                if path not in payment_public:
+                    ensure_anon_session(request)
+                    check_origin(request)
+    except HTTPException as exc:
+        return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+    response = await call_next(request)
+    token = getattr(request.state, "new_anon_token", None)
+    cookie_max_age = getattr(request.state, "anon_cookie_max_age", None)
+    if path in {"/api/billing/return/ecpay", "/api/billing/return/newebpay"}:
+        token = None
+        request.state.refresh_anon_cookie = False
+    if token:
+        set_anon_cookie(response, token, max_age=cookie_max_age)
+    elif getattr(request.state, "refresh_anon_cookie", False):
+        existing_token = getattr(request.state, "anon_token", None) or request.cookies.get("thesis_anon")
+        if existing_token:
+            set_anon_cookie(response, existing_token, max_age=cookie_max_age)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "same-origin"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Cache-Control"] = "no-store" if path.startswith("/api/") else response.headers.get("Cache-Control", "")
+    return response
+
+
+@app.exception_handler(StarletteHTTPException)
+async def thesis_http_exception_handler(request: Request, exc: StarletteHTTPException):
+    if isinstance(exc.detail, dict):
+        return JSONResponse(exc.detail, status_code=exc.status_code)
+    return await http_exception_handler(request, exc)
+
+
+@app.get("/healthz")
+def healthz() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+@app.get("/robots.txt")
+def robots_txt() -> Response:
+    return Response(ROBOTS_TXT, media_type="text/plain; charset=utf-8")
+
+
+@app.get("/sitemap.xml")
+def sitemap_xml() -> Response:
+    return Response(SITEMAP_XML, media_type="application/xml; charset=utf-8")
+
+
+@app.get("/favicon.ico")
+def favicon() -> Response:
+    return Response(favicon_ico(), media_type="image/x-icon")
+
+
+@app.get("/og-image.png")
+def og_image() -> Response:
+    return Response(og_image_png(), media_type="image/png")
+
+
+@app.get("/api/session")
+def api_session(request: Request) -> dict[str, Any]:
+    if AUTH_REQUIRED:
+        sess = get_session(request)
+        if not sess:
+            return {"authenticated": False, "auth_required": True}
+        return {"authenticated": True, "auth_required": True, "user": public_user(sess["user"])}
+    sess = ensure_anon_session(request)
+    return {"ok": True, "auth_required": False, "session": True}
+
+
+@app.get("/api/auth/status")
+def auth_status(request: Request) -> dict[str, Any]:
+    if not AUTH_REQUIRED:
+        return {"authenticated": True, "auth_required": False, "needs_setup_hint": False}
+    sess = get_session(request)
+    if not sess:
+        return {"authenticated": False, "needs_setup_hint": True}
+    return {
+        "authenticated": True,
+        "user": public_user(sess["user"]),
+        "csrf": sess["csrf_token"],
+        "needs_setup": not bool(sess["user"].get("pin_hash")),
+    }
+
+
+@app.post("/api/auth/login")
+def auth_login(body: LoginBody, request: Request) -> JSONResponse:
+    if not AUTH_REQUIRED:
+        raise HTTPException(status_code=404, detail="目前不需登入")
+    result = login(body.account, body.pin, request)
+    user = row_to_dict(connect().execute("SELECT * FROM users WHERE id = ?", (result["user_id"],)).fetchone())
+    payload = {
+        "ok": True,
+        "user": public_user(user),
+        "csrf": result["csrf"],
+        "needs_setup": False,
+    }
+    resp = JSONResponse(payload)
+    set_session_cookie(resp, result["token"])
+    return resp
+
+
+@app.post("/api/auth/logout")
+def auth_logout(request: Request) -> JSONResponse:
+    if AUTH_REQUIRED:
+        logout(request)
+    resp = JSONResponse({"ok": True})
+    if AUTH_REQUIRED:
+        clear_session_cookie(resp)
+    return resp
+
+
+@app.get("/api/me")
+def me(request: Request) -> dict[str, Any]:
+    if AUTH_REQUIRED:
+        user = require_user(request)
+        return {"user": public_user(user)}
+    sess = require_anon_session(request)
+    return {"anonymous": True, "session": True}
+
+
+def _profile_item(row: Any) -> dict[str, Any]:
+    return {
+        "id": row["id"],
+        "owner_id": row["owner_id"],
+        "name": row["name"],
+        "base_id": row["base_id"],
+        "rules": loads(row["rules_json"], {}),
+        "builtin": row["owner_id"] is None,
+        "updated_at": row["updated_at"],
+    }
+
+
+@app.get("/api/profiles")
+def profiles(request: Request) -> dict[str, Any]:
+    owner = _owner_id(request)
+    rows = connect().execute(
+        "SELECT id, owner_id, name, base_id, rules_json, updated_at FROM profiles WHERE owner_id IS NULL OR owner_id = ? ORDER BY owner_id IS NOT NULL, name",
+        (owner,),
+    ).fetchall()
+    items = [_profile_item(r) for r in rows]
+    order = {pid: index for index, pid in enumerate(BUILTIN_ORDER)}
+
+    def _sort_key(item: dict[str, Any]) -> tuple:
+        if item["builtin"]:
+            return (0, order.get(item["id"], len(order)), item["name"])
+        return (1, 0, item["name"])
+
+    items.sort(key=_sort_key)
+    return {"profiles": items}
+
+
+@app.post("/api/profiles")
+def create_profile(body: ProfileBody, request: Request) -> dict[str, Any]:
+    owner = _owner_id(request)
+    try:
+        rules = sanitize_rules(body.rules)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    pid = uuid.uuid4().hex
+    with tx() as db:
+        db.execute(
+            """
+            INSERT INTO profiles (id, owner_id, name, base_id, rules_json, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (pid, owner, body.name, body.base_id, dumps(rules), utcnow()),
+        )
+    return {"id": pid, "name": body.name, "rules": rules}
+
+
+@app.get("/api/profiles/{profile_id}")
+def get_profile(profile_id: str, request: Request) -> dict[str, Any]:
+    owner = _owner_id(request)
+    row = connect().execute("SELECT * FROM profiles WHERE id = ?", (profile_id,)).fetchone()
+    if not row or (row["owner_id"] not in {None, owner}):
+        raise HTTPException(status_code=404, detail="找不到 profile")
+    return {
+        "id": row["id"],
+        "name": row["name"],
+        "rules": loads(row["rules_json"], {}),
+        "builtin": row["owner_id"] is None,
+    }
+
+
+@app.put("/api/profiles/{profile_id}")
+def update_profile(profile_id: str, body: ProfileBody, request: Request) -> dict[str, Any]:
+    owner = _owner_id(request)
+    row = connect().execute("SELECT * FROM profiles WHERE id = ?", (profile_id,)).fetchone()
+    if not row or row["owner_id"] != owner:
+        raise HTTPException(status_code=404, detail="只能修改自己的 profile")
+    try:
+        rules = sanitize_rules(body.rules)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    with tx() as db:
+        db.execute(
+            "UPDATE profiles SET name = ?, rules_json = ?, updated_at = ? WHERE id = ?",
+            (body.name, dumps(rules), utcnow(), profile_id),
+        )
+    return {"id": profile_id, "name": body.name, "rules": rules}
+
+
+@app.get("/api/jobs")
+def jobs(request: Request) -> dict[str, Any]:
+    owner = _owner_id(request)
+    return {"jobs": list_jobs(owner)}
+
+
+@app.post("/api/jobs")
+async def upload_job(
+    request: Request,
+    file: UploadFile = File(...),
+    profile_id: str = Form(DEFAULT_PROFILE_ID),
+) -> dict[str, Any]:
+    owner = _owner_id(request)
+    data = await file.read(MAX_UPLOAD_BYTES + 1)
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="檔案超過 25MB 上限")
+    check_disk_quota(len(data))
+    try:
+        load_profile_rules(profile_id, owner)
+        job = create_job(owner, file.filename or "upload.docx", data, profile_id)
+    except DocxSafetyError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return job
+
+
+@app.post("/api/jobs/demo")
+def create_demo_job(request: Request, body: DemoBody | None = None) -> dict[str, Any]:
+    owner = _owner_id(request)
+    profile_id = (body.profile_id.strip() if body and body.profile_id else "") or DEFAULT_PROFILE_ID
+    data = build_demo_thesis_bytes()
+    check_disk_quota(len(data))
+    try:
+        load_profile_rules(profile_id, owner)
+        job = create_job(owner, DEMO_FILENAME, data, profile_id)
+    except DocxSafetyError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    wait_idle()
+    ready = get_job(job["id"])
+    return ready or job
+
+
+def _job_or_404(job_id: str) -> dict[str, Any]:
+    _assert_job_id(job_id)
+    job = get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="找不到文件")
+    return job
+
+
+def _require_job_owner(job_id: str, request: Request) -> dict[str, Any]:
+    owner = _owner_id(request)
+    job = _job_or_404(job_id)
+    if job.get("session_id") != owner:
+        raise HTTPException(status_code=403, detail="只有建立此工作的工作階段可以修改")
+    return job
+
+
+@app.get("/api/ai/status")
+def api_ai_status(request: Request) -> dict[str, Any]:
+    owner = _owner_id(request)
+    return ai_status(owner, client_ip(request))
+
+
+@app.get("/api/jobs/{job_id}")
+def job_detail(job_id: str, request: Request) -> dict[str, Any]:
+    _owner_id(request)
+    return _job_or_404(job_id)
+
+
+@app.get("/api/jobs/{job_id}/paragraphs")
+def job_paragraphs(job_id: str, request: Request) -> dict[str, Any]:
+    job = _require_job_owner(job_id, request)
+    return paragraphs_for_job(job)
+
+
+@app.post("/api/jobs/{job_id}/rewrite")
+async def job_rewrite(job_id: str, body: RewriteBody, request: Request) -> dict[str, Any]:
+    job = _require_job_owner(job_id, request)
+    owner = job["session_id"]
+    return await run_in_threadpool(
+        rewrite_paragraph,
+        job=job,
+        session_id=owner,
+        ip=client_ip(request),
+        paragraph_index=body.paragraph_index,
+        mode=body.mode,
+        custom_instruction=body.custom_instruction,
+    )
+
+
+@app.post("/api/jobs/{job_id}/apply-ai")
+def job_apply_ai(job_id: str, body: ApplyAiBody, request: Request) -> dict[str, Any]:
+    job = _require_job_owner(job_id, request)
+    return apply_ai_rewrites(job=job, session_id=job["session_id"], rewrite_ids=body.rewrite_ids)
+
+
+@app.post("/api/jobs/{job_id}/inspect")
+def job_inspect(job_id: str, request: Request, body: InspectBody | None = None) -> dict[str, Any]:
+    job = _require_job_owner(job_id, request)
+    profile_id = body.profile_id if body and body.profile_id else None
+    if profile_id:
+        try:
+            load_profile_rules(profile_id, job["session_id"])
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        with tx() as db:
+            db.execute(
+                "UPDATE jobs SET status = ?, profile_id = ? WHERE id = ?",
+                ("queued", profile_id, job_id),
+            )
+    else:
+        with tx() as db:
+            db.execute("UPDATE jobs SET status = ? WHERE id = ?", ("queued", job_id))
+    enqueue(job_id, "inspect")
+    return {"ok": True, "status": "queued"}
+
+
+def _wait_for_fix_summary(job_id: str, timeout: float = 60) -> dict[str, Any] | None:
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        current = get_job(job_id)
+        if not current:
+            return None
+        if current["status"] == "fixed":
+            summary = current.get("fix_summary")
+            return summary if isinstance(summary, dict) else None
+        if current["status"] == "error":
+            return None
+        time.sleep(0.1)
+    return None
+
+
+@app.post("/api/jobs/{job_id}/fix")
+def job_fix(job_id: str, body: FixBody, request: Request) -> dict[str, Any]:
+    job = _require_job_owner(job_id, request)
+    if not can_download_fixed(job_id, job["session_id"]):
+        return JSONResponse(
+            payment_required_payload("尚未解鎖一鍵修復"),
+            status_code=402,
+        )
+    if job["status"] in {"queued", "inspecting", "fixing"}:
+        raise HTTPException(status_code=409, detail="工作處理中")
+    try:
+        resolve_fix_selection(job_id, body.finding_ids)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    with tx() as db:
+        db.execute("UPDATE jobs SET status = ? WHERE id = ?", ("queued", job_id))
+    enqueue(
+        job_id,
+        "fix",
+        {
+            "finding_ids": body.finding_ids,
+            "from_fixed": job["status"] == "fixed" or latest_fixed_path(job_id, job["orig_name"]).exists(),
+        },
+    )
+    mark_single_fix_used(job_id)
+    payload: dict[str, Any] = {"ok": True, "status": "queued"}
+    summary = _wait_for_fix_summary(job_id)
+    if summary:
+        payload["fix_summary"] = summary
+    return payload
+
+
+@app.post("/api/jobs/{job_id}/unlock-fix")
+def job_unlock_fix(job_id: str, request: Request) -> dict[str, Any]:
+    job = _require_job_owner(job_id, request)
+    if not can_download_fixed(job_id, job["session_id"]):
+        return JSONResponse(
+            payment_required_payload("尚未解鎖一鍵修復"),
+            status_code=402,
+        )
+    if job["status"] in {"queued", "inspecting", "fixing"}:
+        raise HTTPException(status_code=409, detail="工作處理中")
+    selected = [item["id"] for item in job.get("findings") or [] if item.get("autofixable")]
+    download_url = f"/api/jobs/{job_id}/download/fixed"
+    if not selected:
+        current = get_job(job_id) or job
+        if not current.get("has_fixed"):
+            try:
+                current = ensure_identity_fixed(job_id) or current
+            except Exception as exc:
+                raise HTTPException(status_code=500, detail="無法產生修復檔") from exc
+        payload: dict[str, Any] = {
+            "ok": True,
+            "status": current.get("status"),
+            "applied": 0,
+            "download_url": download_url if current.get("has_fixed") else None,
+            "job": current,
+        }
+        summary = current.get("fix_summary")
+        if isinstance(summary, dict):
+            payload["fix_summary"] = summary
+        if current.get("has_fixed"):
+            mark_single_fix_used(job_id)
+        return payload
+    try:
+        resolve_fix_selection(job_id, selected)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    with tx() as db:
+        db.execute("UPDATE jobs SET status = ? WHERE id = ?", ("queued", job_id))
+    enqueue(
+        job_id,
+        "fix",
+        {
+            "finding_ids": selected,
+            "from_fixed": job["status"] == "fixed" or latest_fixed_path(job_id, job["orig_name"]).exists(),
+        },
+    )
+    mark_single_fix_used(job_id)
+    payload: dict[str, Any] = {
+        "ok": True,
+        "status": "queued",
+        "applied": len(selected),
+        "download_url": download_url,
+    }
+    summary = _wait_for_fix_summary(job_id)
+    if summary:
+        payload["fix_summary"] = summary
+        payload["status"] = "fixed"
+    return payload
+
+
+@app.get("/api/jobs/{job_id}/download/{kind}")
+def job_download(job_id: str, kind: str, request: Request):
+    _owner_id(request)
+    _assert_job_id(job_id)
+    if kind not in {"orig", "fixed", "report"}:
+        raise HTTPException(status_code=400, detail="不支援的下載類型")
+    job = get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="找不到文件")
+    if kind == "orig":
+        path = orig_path(job_id)
+        filename = job["orig_name"]
+        media = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    elif kind == "fixed":
+        if not can_download_fixed(job_id, job["session_id"]):
+            return JSONResponse(
+                payment_required_payload("尚未解鎖修復檔下載"),
+                status_code=402,
+            )
+        path = latest_fixed_path(job_id, job["orig_name"])
+        filename = path.name
+        media = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    else:
+        phase = "reinspect" if job["status"] == "fixed" else "inspect"
+        path = report_path(job_id, phase)
+        filename = f"{Path(job['orig_name']).stem}_report.json"
+        media = "application/json"
+    path = path.resolve()
+    base = orig_path(job_id).parent.resolve()
+    if base not in path.parents and path != base:
+        raise HTTPException(status_code=400, detail="路徑不合法")
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="檔案尚未產生")
+    if kind == "fixed":
+        mark_single_fix_used(job_id)
+    return FileResponse(path, media_type=media, filename=filename)
+
+
+@app.delete("/api/jobs/{job_id}")
+def job_delete(job_id: str, request: Request) -> dict[str, Any]:
+    job = _require_job_owner(job_id, request)
+    owner = job["session_id"]
+    if job_has_pending_single_fix(job_id):
+        raise HTTPException(
+            status_code=409,
+            detail="此文件尚有待付款的單次修復訂單，請先完成付款後再刪除",
+        )
+    if not delete_job(job_id, owner):
+        raise HTTPException(status_code=404, detail="找不到文件")
+    return {"ok": True}
+
+
+def _assert_job_id(job_id: str) -> None:
+    if len(job_id) != 32 or any(c not in "0123456789abcdef" for c in job_id):
+        raise HTTPException(status_code=404, detail="找不到文件")
+
+
+def _payment_unavailable_if_not_mock() -> None:
+    if require_configured_provider() != "mock":
+        raise HTTPException(status_code=404, detail="目前金流不提供模擬付款")
+
+
+def _require_order_provider(order: dict[str, Any], expected: str) -> None:
+    if (order.get("provider") or "") != expected:
+        raise HTTPException(status_code=400, detail="訂單金流與回呼不符")
+
+
+def _declared_content_length(request: Request) -> int | None:
+    raw_length = request.headers.get("content-length")
+    if raw_length is None or raw_length.strip() == "":
+        return None
+    try:
+        declared = int(raw_length)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="無效的 Content-Length") from exc
+    if declared < 0:
+        raise HTTPException(status_code=400, detail="無效的 Content-Length")
+    return declared
+
+
+async def _read_callback_body(request: Request) -> bytes:
+    declared = _declared_content_length(request)
+    if declared is not None and declared > MAX_PAYMENT_CALLBACK_BYTES:
+        raise HTTPException(status_code=413, detail="請求內容過大")
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > MAX_PAYMENT_CALLBACK_BYTES:
+            raise HTTPException(status_code=413, detail="請求內容過大")
+        body.extend(chunk)
+    return bytes(body)
+
+
+def _reject_if_too_many_fields(count: int) -> None:
+    if count > MAX_PAYMENT_CALLBACK_FIELDS:
+        raise HTTPException(status_code=413, detail="回呼欄位過多")
+
+
+def _json_object_without_duplicate_keys(pairs: list[tuple[Any, Any]]) -> dict[str, Any]:
+    payload: dict[str, Any] = {}
+    seen: set[str] = set()
+    for key, value in pairs:
+        lowered = str(key).lower()
+        if lowered in seen:
+            raise ValueError("duplicate callback field")
+        seen.add(lowered)
+        payload[str(key)] = value
+    return payload
+
+
+async def _form_payload_from_body(request: Request, body: bytes) -> dict[str, Any]:
+    content_type = (request.headers.get("content-type") or "").lower()
+    if "multipart/form-data" in content_type:
+        consumed = False
+
+        async def receive() -> dict[str, Any]:
+            nonlocal consumed
+            if consumed:
+                return {"type": "http.request", "body": b"", "more_body": False}
+            consumed = True
+            return {"type": "http.request", "body": body, "more_body": False}
+
+        replay = Request(request.scope, receive)
+        try:
+            form = await replay.form(
+                max_fields=MAX_PAYMENT_CALLBACK_FIELDS,
+                max_files=0,
+                max_part_size=MAX_PAYMENT_CALLBACK_BYTES,
+            )
+        except Exception as exc:
+            raise HTTPException(status_code=413, detail="回呼欄位過多") from exc
+        items = list(form.multi_items())
+        _reject_if_too_many_fields(len(items))
+        return _unique_callback_fields((str(key), str(value)) for key, value in items)
+
+    try:
+        text = body.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise HTTPException(status_code=400, detail="回呼內容無法解析") from exc
+    pairs = parse_qsl(text, keep_blank_values=True)
+    _reject_if_too_many_fields(len(pairs))
+    return _unique_callback_fields((str(key), str(value)) for key, value in pairs)
+
+
+def _unique_callback_fields(pairs) -> dict[str, Any]:
+    payload: dict[str, Any] = {}
+    seen: set[str] = set()
+    for key, value in pairs:
+        lowered = str(key).lower()
+        if lowered in seen:
+            raise HTTPException(status_code=400, detail="回呼欄位重複")
+        seen.add(lowered)
+        payload[str(key)] = value
+    return payload
+
+
+async def _callback_payload(request: Request) -> dict[str, Any]:
+    body = await _read_callback_body(request)
+    content_type = (request.headers.get("content-type") or "").lower()
+    if "application/json" in content_type:
+        if not body:
+            return {}
+        try:
+            data = json.loads(body, object_pairs_hook=_json_object_without_duplicate_keys)
+        except HTTPException:
+            raise
+        except json.JSONDecodeError as exc:
+            raise HTTPException(status_code=400, detail="回呼內容無法解析") from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="回呼欄位重複") from exc
+        if not isinstance(data, dict):
+            return {}
+        _reject_if_too_many_fields(len(data))
+        return data
+    return await _form_payload_from_body(request, body)
+
+
+@app.get("/api/billing/plans")
+def billing_plans(request: Request) -> dict[str, Any]:
+    _owner_id(request)
+    return {"plans": public_plans(), "provider": require_configured_provider()}
+
+
+@app.post("/api/billing/orders")
+def billing_create_order(body: OrderBody, request: Request) -> dict[str, Any]:
+    owner = _owner_id(request)
+    job_id = body.job_id.strip() if body.job_id else None
+    if job_id:
+        _assert_job_id(job_id)
+    payload = create_order(owner, body.plan_id.strip(), job_id)
+    if not AUTH_REQUIRED:
+        refresh_anon_session_cookie(request, owner, ttl_seconds=pending_checkout_ttl_seconds(owner))
+    return payload
+
+
+@app.get("/api/billing/orders")
+def billing_list_orders(request: Request) -> dict[str, Any]:
+    owner = _owner_id(request)
+    return list_orders_for_owner(owner)
+
+
+@app.get("/api/billing/orders/{order_id}")
+def billing_get_order(order_id: str, request: Request) -> dict[str, Any]:
+    owner = _owner_id(request)
+    return get_order_for_owner(order_id, owner)
+
+
+@app.post("/api/billing/orders/{order_id}/cancel")
+def billing_cancel_order(order_id: str, request: Request) -> dict[str, Any]:
+    owner = _owner_id(request)
+    cancelled = cancel_order(order_id, owner)
+    return {"ok": True, "order": cancelled}
+
+
+@app.post("/api/billing/orders/{order_id}/bind-job")
+def billing_bind_order_job(order_id: str, body: BindJobBody, request: Request) -> dict[str, Any]:
+    owner = _owner_id(request)
+    job_id = body.job_id.strip()
+    _assert_job_id(job_id)
+    bound = bind_unfulfilled_single_fix(order_id, owner, job_id)
+    return {"ok": True, "order": bound}
+
+
+@app.get("/api/billing/entitlement")
+def billing_entitlement(request: Request, job_id: str | None = None) -> dict[str, Any]:
+    owner = _owner_id(request)
+    if job_id:
+        _assert_job_id(job_id)
+    return entitlement_status(owner, job_id)
+
+
+@app.post("/api/billing/mock/pay/{order_id}")
+def billing_mock_pay(order_id: str, request: Request) -> dict[str, Any]:
+    _payment_unavailable_if_not_mock()
+    owner = _owner_id(request)
+    order = get_order_for_owner(order_id, owner)
+    if (order.get("provider") or "") != "mock":
+        raise HTTPException(status_code=400, detail="訂單金流與模擬付款不符")
+    paid = grant_paid_order(order["id"], provider_trade_no=f"mock-{order['id'][:12]}")
+    if not AUTH_REQUIRED:
+        refresh_anon_cookie_after_payment(request, owner)
+    return {"ok": True, "order": paid}
+
+
+@app.post("/api/billing/callback/ecpay")
+async def billing_callback_ecpay(request: Request) -> Response:
+    provider = get_provider("ecpay")
+    require_provider_ready(provider)
+    payload = await _callback_payload(request)
+    parsed = provider.parse_callback(payload)
+    order_id = parsed.get("order_id") or ""
+    order = get_order(order_id)
+    if not order:
+        # 綠界商店訂單編號最長 20 碼，允許以前綴對回完整訂單。
+        row = None
+        if order_id:
+            row = connect().execute(
+                "SELECT * FROM orders WHERE id = ? OR id LIKE ? ORDER BY created_at DESC",
+                (order_id, f"{order_id}%"),
+            ).fetchone()
+        order = row_to_dict(row) if row else None
+    if not order:
+        raise HTTPException(status_code=404, detail="找不到訂單")
+    _require_order_provider(order, "ecpay")
+    if parsed.get("paid"):
+        grant_paid_order(order["id"], provider_trade_no=parsed.get("provider_trade_no"))
+    return Response(str(parsed.get("ack") or "1|OK"), media_type="text/plain; charset=utf-8")
+
+
+@app.post("/api/billing/callback/newebpay")
+async def billing_callback_newebpay(request: Request) -> Response:
+    provider = get_provider("newebpay")
+    require_provider_ready(provider)
+    payload = await _callback_payload(request)
+    parsed = provider.parse_callback(payload)
+    order_id = parsed.get("order_id") or ""
+    order = get_order(order_id) or (
+        row_to_dict(
+            connect().execute(
+                "SELECT * FROM orders WHERE id = ? OR id LIKE ? ORDER BY created_at DESC",
+                (order_id, f"{order_id}%"),
+            ).fetchone()
+        )
+        if order_id
+        else None
+    )
+    if not order:
+        raise HTTPException(status_code=404, detail="找不到訂單")
+    _require_order_provider(order, "newebpay")
+    if parsed.get("paid"):
+        grant_paid_order(order["id"], provider_trade_no=parsed.get("provider_trade_no"))
+    return Response(str(parsed.get("ack") or "OK"), media_type="text/plain; charset=utf-8")
+
+
+def _billing_browser_return() -> RedirectResponse:
+    # 瀏覽器從金流頁 POST 回來時只導回首頁，解鎖只靠 NotifyURL／callback。
+    return RedirectResponse(url="/", status_code=303)
+
+
+@app.api_route("/api/billing/return/ecpay", methods=["GET", "POST"])
+async def billing_return_ecpay() -> RedirectResponse:
+    return _billing_browser_return()
+
+
+@app.api_route("/api/billing/return/newebpay", methods=["GET", "POST"])
+async def billing_return_newebpay() -> RedirectResponse:
+    return _billing_browser_return()
+
+
+@app.post("/api/oral/generate")
+async def oral_generate(request: Request) -> dict[str, Any]:
+    owner = _owner_id(request)
+    content_type = (request.headers.get("content-type") or "").lower()
+    text = ""
+    if "application/json" in content_type:
+        try:
+            body = OralJsonBody.model_validate(await request.json())
+        except Exception as exc:
+            raise HTTPException(status_code=422, detail="請提供 text 欄位") from exc
+        text = body.text
+        if len(text) > MAX_ORAL_TEXT_CHARS:
+            raise HTTPException(status_code=413, detail="文字超過 20 萬字上限")
+    else:
+        form = await request.form()
+        try:
+            upload = form.get("file")
+            raw_text = form.get("text")
+            if isinstance(raw_text, str) and raw_text.strip():
+                text = raw_text
+                if len(text) > MAX_ORAL_TEXT_CHARS:
+                    raise HTTPException(status_code=413, detail="文字超過 20 萬字上限")
+            elif upload is not None and hasattr(upload, "read"):
+                filename = (getattr(upload, "filename", None) or "").lower()
+                data = await upload.read(MAX_UPLOAD_BYTES + 1)
+                if len(data) > MAX_UPLOAD_BYTES:
+                    raise HTTPException(status_code=413, detail="檔案超過 25MB 上限")
+                if filename.endswith(".docx"):
+                    text = await run_in_threadpool(extract_docx_text, data)
+                elif filename.endswith(".txt"):
+                    text = await run_in_threadpool(extract_txt_text, data)
+                else:
+                    raise HTTPException(status_code=400, detail="只接受 .docx 或 .txt")
+            else:
+                raise HTTPException(status_code=400, detail="請提供論文文字或上傳檔案")
+        finally:
+            close = getattr(form, "close", None)
+            if callable(close):
+                maybe_awaitable = close()
+                if hasattr(maybe_awaitable, "__await__"):
+                    await maybe_awaitable
+    return await run_in_threadpool(generate_oral_questions, text, owner)
+
+
+if WEB_DIST.exists():
+    app.mount("/assets", StaticFiles(directory=WEB_DIST / "assets"), name="assets")
+
+    @app.get("/")
+    def spa_index():
+        index = WEB_DIST / "index.html"
+        if index.exists():
+            return FileResponse(index)
+        return JSONResponse({"detail": "前端尚未建置"}, status_code=503)
+
+    @app.get("/{full_path:path}")
+    def spa(full_path: str):
+        if full_path.startswith("api/") or full_path == "api" or full_path == "healthz":
+            raise HTTPException(status_code=404, detail="找不到")
+        if full_path.startswith("assets/"):
+            raise HTTPException(status_code=404, detail="找不到")
+        candidate = (WEB_DIST / full_path).resolve()
+        web_root = WEB_DIST.resolve()
+        if (
+            full_path
+            and candidate.exists()
+            and candidate.is_file()
+            and (web_root in candidate.parents or candidate == web_root)
+        ):
+            return FileResponse(candidate)
+        raise HTTPException(status_code=404, detail="找不到頁面")
+else:
+
+    @app.get("/")
+    def no_frontend():
+        return JSONResponse({"detail": "前端尚未建置", "healthz": "/healthz"})
+
+    @app.get("/{full_path:path}")
+    def missing_frontend(full_path: str):
+        if full_path.startswith("api/") or full_path == "api":
+            raise HTTPException(status_code=404, detail="找不到")
+        raise HTTPException(status_code=404, detail="找不到頁面")
+
+
+app.add_middleware(UploadGuardMiddleware)

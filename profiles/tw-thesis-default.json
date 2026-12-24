@@ -1,0 +1,43 @@
+{
+  "id": "tw-thesis-default",
+  "name": "台灣碩論常見預設",
+  "page": {
+    "paper": "A4",
+    "width_mm": 210,
+    "height_mm": 297,
+    "margin_top_mm": 30,
+    "margin_bottom_mm": 25,
+    "margin_left_mm": 30,
+    "margin_right_mm": 25
+  },
+  "fonts": {
+    "eastAsia": "標楷體",
+    "ascii": "Times New Roman",
+    "hAnsi": "Times New Roman",
+    "cs": "Times New Roman"
+  },
+  "body": {
+    "size_pt": 12,
+    "line_spacing": 1.5,
+    "line_rule": "auto"
+  },
+  "headings": [
+    { "level": 1, "size_pt": 18, "bold": true },
+    { "level": 2, "size_pt": 16, "bold": true },
+    { "level": 3, "size_pt": 14, "bold": true }
+  ],
+  "sections": {
+    "front_page_fmt": "lowerRoman",
+    "body_page_fmt": "decimal",
+    "conservative": true
+  },
+  "captions": {
+    "figure_prefix": "圖",
+    "table_prefix": "表",
+    "require_space_after_number": false
+  },
+  "punct": {
+    "enabled": true,
+    "chinese_fullwidth": true
+  }
+}
