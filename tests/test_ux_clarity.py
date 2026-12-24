@@ -147,3 +147,24 @@ def test_schools_and_ndltd_sitemaps_available(client):
     assert topics_map.status_code == 200
     assert "<urlset" in schools_map.text
     assert "<urlset" in topics_map.text
+
+
+def test_robots_txt_lists_ndltd_sitemap(client):
+    robots = client.get("/robots.txt")
+    assert robots.status_code == 200
+    assert "sitemap-ndltd-index.xml" in robots.text
+    assert "Sitemap: https://thesis.tmfdesk.com/sitemap-ndltd-index.xml" in robots.text
+
+
+def test_school_page_uses_absolute_stylesheet(client):
+    response = client.get("/schools/s-00a7efa797/")
+    assert response.status_code == 200
+    assert 'href="/schools/assets/style.css"' in response.text
+    assert "../../assets/style.css" not in response.text
+
+
+def test_topics_index_has_no_trends_links(client):
+    response = client.get("/topics/")
+    assert response.status_code == 200
+    assert "/trends/" not in response.text
+    assert "thesis.tmfdesk.com/trends" not in response.text

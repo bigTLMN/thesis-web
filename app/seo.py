@@ -10,6 +10,7 @@ ROBOTS_TXT = (
     "User-agent: *\n"
     "Allow: /\n"
     f"Sitemap: {SITEMAP_URL}\n"
+    f"Sitemap: {SITE_ORIGIN}/sitemap-ndltd-index.xml\n"
 )
 
 SITEMAP_XML = (
