@@ -939,7 +939,8 @@ export default function App() {
   }
 
   function startEditProfile() {
-    if (!currentProfile) return;
+    if (!currentProfile || boot) return;
+    markUserProfileChoice();
     setEditRules(JSON.parse(JSON.stringify(currentProfile.rules)));
     setProfileName(currentProfile.builtin ? `${currentProfile.name}（自訂）` : currentProfile.name);
   }
@@ -1121,33 +1122,33 @@ export default function App() {
     return (
       <div className="profile-form">
         <label className="field-label">名稱</label>
-        <input value={profileName} onChange={(e) => setProfileName(e.target.value)} />
+        <input value={profileName} onChange={(e) => { markUserProfileChoice(); setProfileName(e.target.value); }} />
         <div className="row">
           <div>
             <label className="field-label">上邊界 mm</label>
-            <input type="number" value={editRules.page.margin_top_mm} onChange={(e) => setEditRules({ ...editRules, page: { ...editRules.page, margin_top_mm: Number(e.target.value) } })} />
+            <input type="number" value={editRules.page.margin_top_mm} onChange={(e) => { markUserProfileChoice(); setEditRules({ ...editRules, page: { ...editRules.page, margin_top_mm: Number(e.target.value) } }); }} />
           </div>
           <div>
             <label className="field-label">下邊界 mm</label>
-            <input type="number" value={editRules.page.margin_bottom_mm} onChange={(e) => setEditRules({ ...editRules, page: { ...editRules.page, margin_bottom_mm: Number(e.target.value) } })} />
+            <input type="number" value={editRules.page.margin_bottom_mm} onChange={(e) => { markUserProfileChoice(); setEditRules({ ...editRules, page: { ...editRules.page, margin_bottom_mm: Number(e.target.value) } }); }} />
           </div>
           <div>
             <label className="field-label">左邊界 mm</label>
-            <input type="number" value={editRules.page.margin_left_mm} onChange={(e) => setEditRules({ ...editRules, page: { ...editRules.page, margin_left_mm: Number(e.target.value) } })} />
+            <input type="number" value={editRules.page.margin_left_mm} onChange={(e) => { markUserProfileChoice(); setEditRules({ ...editRules, page: { ...editRules.page, margin_left_mm: Number(e.target.value) } }); }} />
           </div>
           <div>
             <label className="field-label">右邊界 mm</label>
-            <input type="number" value={editRules.page.margin_right_mm} onChange={(e) => setEditRules({ ...editRules, page: { ...editRules.page, margin_right_mm: Number(e.target.value) } })} />
+            <input type="number" value={editRules.page.margin_right_mm} onChange={(e) => { markUserProfileChoice(); setEditRules({ ...editRules, page: { ...editRules.page, margin_right_mm: Number(e.target.value) } }); }} />
           </div>
         </div>
         <label className="field-label">中文字型</label>
-        <input value={editRules.fonts.eastAsia} onChange={(e) => setEditRules({ ...editRules, fonts: { ...editRules.fonts, eastAsia: e.target.value } })} />
+        <input value={editRules.fonts.eastAsia} onChange={(e) => { markUserProfileChoice(); setEditRules({ ...editRules, fonts: { ...editRules.fonts, eastAsia: e.target.value } }); }} />
         <label className="field-label">英文字型</label>
-        <input value={editRules.fonts.ascii} onChange={(e) => setEditRules({ ...editRules, fonts: { ...editRules.fonts, ascii: e.target.value, hAnsi: e.target.value } })} />
+        <input value={editRules.fonts.ascii} onChange={(e) => { markUserProfileChoice(); setEditRules({ ...editRules, fonts: { ...editRules.fonts, ascii: e.target.value, hAnsi: e.target.value } }); }} />
         <label className="field-label">內文字級 pt</label>
-        <input type="number" value={editRules.body.size_pt} onChange={(e) => setEditRules({ ...editRules, body: { ...editRules.body, size_pt: Number(e.target.value) } })} />
+        <input type="number" value={editRules.body.size_pt} onChange={(e) => { markUserProfileChoice(); setEditRules({ ...editRules, body: { ...editRules.body, size_pt: Number(e.target.value) } }); }} />
         <label className="field-label">行距倍數</label>
-        <input type="number" step="0.1" value={editRules.body.line_spacing} onChange={(e) => setEditRules({ ...editRules, body: { ...editRules.body, line_spacing: Number(e.target.value) } })} />
+        <input type="number" step="0.1" value={editRules.body.line_spacing} onChange={(e) => { markUserProfileChoice(); setEditRules({ ...editRules, body: { ...editRules.body, line_spacing: Number(e.target.value) } }); }} />
         <div className="toolbar">
           <button className="btn btn-primary" type="button" disabled={Boolean(busy) || Boolean(job && ["queued", "inspecting", "fixing"].includes(job.status))} onClick={saveProfile}>儲存 profile</button>
           <button className="btn btn-secondary" type="button" onClick={() => setEditRules(null)}>取消</button>
@@ -1172,12 +1173,12 @@ export default function App() {
             ))}
           </select>
           {!compact ? (
-            <button className="btn btn-secondary" type="button" onClick={startEditProfile}>複製／微調</button>
+            <button className="btn btn-secondary" type="button" disabled={boot} onClick={startEditProfile}>複製／微調</button>
           ) : null}
         </div>
         {compact ? (
           <div className="toolbar">
-            <button className="btn btn-secondary" type="button" onClick={startEditProfile}>複製／微調</button>
+            <button className="btn btn-secondary" type="button" disabled={boot} onClick={startEditProfile}>複製／微調</button>
           </div>
         ) : null}
         {isReferencePreset(currentProfile) ? (

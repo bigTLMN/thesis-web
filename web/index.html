@@ -3,6 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      (function () {
+        var p = (location.pathname || "/").replace(/\/+$/, "") || "/";
+        if (p !== "/") document.documentElement.classList.add("spa-subpage");
+      })();
+    </script>
     <title>論文格式健檢</title>
     <meta
       name="description"
@@ -141,7 +147,10 @@
       #static-fallback .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 10px 20px; border-radius: 9999px; text-decoration: none; border: 1px solid #e5e5e5; font-size: 14px; font-weight: 500; line-height: 1.3; cursor: pointer; background: transparent; color: #0a0a0a; }
       #static-fallback .btn-primary { background: #0a0a0a; color: #fff; border-color: #0a0a0a; }
       #static-fallback .btn-secondary { background: #fff; color: #0a0a0a; }
+      html.spa-subpage #static-fallback { display: none; }
       #static-fallback .btn:disabled, #static-fallback .btn-primary:disabled { background: #e5e5e5; color: #a8a8aa; border-color: #e5e5e5; cursor: not-allowed; }
+      #static-fallback #profile-select-hero:disabled { background: #fff; color: #0a0a0a; -webkit-text-fill-color: #0a0a0a; opacity: 1; cursor: default; }
+      #static-fallback .profile-row .btn-secondary:disabled { background: #fff; color: #0a0a0a; border-color: #e5e5e5; cursor: default; }
       @media (max-width: 960px) {
         #static-fallback .app-header { height: auto; min-height: 56px; padding: 10px 16px; gap: 8px; flex-wrap: wrap; }
         #static-fallback .nav-toggle { display: inline-flex; margin-left: auto; }
@@ -218,7 +227,7 @@
                 <p class="file-retention-note">上傳的論文檔案會在 7 天後由系統每日自動清除；你也可以隨時按『刪除檔案』立即刪除。原檔不會被覆寫。 <a href="/privacy">隱私權說明</a></p>
                 <label class="field-label" for="profile-select-hero">選擇學校或系所規則</label>
                 <div class="profile-row">
-                  <select id="profile-select-hero">
+                  <select id="profile-select-hero" disabled>
                     <option value="tw-thesis-default" selected>台灣碩論常見預設（內建）</option>
                     <option value="ntu-thesis">台大 NTU 參考預設（參考預設）</option>
                     <option value="nthu-thesis">清大 NTHU 參考預設（參考預設）</option>
@@ -226,7 +235,7 @@
                     <option value="ncku-thesis">成大 NCKU 參考預設（參考預設）</option>
                     <option value="nccu-thesis">政大 NCCU 參考預設（參考預設）</option>
                   </select>
-                  <button class="btn btn-secondary" type="button">複製／微調</button>
+                  <button class="btn btn-secondary" type="button" disabled>複製／微調</button>
                 </div>
               </div>
               <div class="steps">
