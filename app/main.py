@@ -49,6 +49,11 @@ from app.config import (
 from app.db import connect, dumps, init_db, loads, row_to_dict, tx, utcnow
 from app.engine.demo import DEMO_FILENAME, build_demo_thesis_bytes
 from app.legal_pages import ABOUT_HTML, PRIVACY_HTML, TERMS_HTML
+from app.member_proxy import (
+    clear_tmf_member_cookie,
+    proxy_to_member_service,
+    response_clears_tmf_member,
+)
 from app.ndltd import create_query_router, register_page_routes
 from app.engine.profile import BUILTIN_ORDER, DEFAULT_PROFILE_ID, list_profiles, load_builtin, sanitize_rules
 from app.engine.safety import DocxSafetyError
@@ -101,6 +106,7 @@ _CONTENT_SECURITY_POLICY = (
     "font-src 'self' https://fonts.gstatic.com data:; "
     "img-src 'self' data: blob: https:; "
     "connect-src 'self' https://cloudflareinsights.com; "
+    "form-action 'self' https://ccore.newebpay.com https://core.newebpay.com https://payment-stage.ecpay.com.tw https://payment.ecpay.com.tw; "
     "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; manifest-src 'self'"
 )
 _SPA_ROUTE_META = {
@@ -322,10 +328,24 @@ async def security_middleware(request: Request, call_next):
     path = request.url.path
     request.state.new_anon_token = None
     try:
-        payment_callbacks = {"/api/billing/callback/ecpay", "/api/billing/callback/newebpay"}
-        payment_returns = {"/api/billing/return/ecpay", "/api/billing/return/newebpay"}
+        payment_callbacks = {
+            "/api/billing/callback/ecpay",
+            "/api/billing/callback/newebpay",
+            "/api/billing/newebpay/notify",
+        }
+        payment_returns = {
+            "/api/billing/return/ecpay",
+            "/api/billing/return/newebpay",
+            "/api/billing/newebpay/return",
+        }
         payment_public = payment_callbacks | payment_returns
-        auth_exempt = {"/api/auth/login", "/api/auth/status"} | payment_public
+        auth_exempt = {
+            "/api/auth/login",
+            "/api/auth/status",
+            "/api/auth/register",
+            "/api/auth/me",
+            "/api/billing/newebpay/plans",
+        } | payment_public
         if AUTH_REQUIRED:
             if path.startswith("/api/") and path not in auth_exempt:
                 require_user(request)
@@ -352,7 +372,13 @@ async def security_middleware(request: Request, call_next):
         if existing_token:
             set_anon_cookie(response, existing_token, max_age=cookie_max_age)
     _apply_security_headers(response)
-    response.headers["Cache-Control"] = "no-store" if path.startswith("/api/") else response.headers.get("Cache-Control", "")
+    no_store = (
+        path.startswith("/api/")
+        or path == "/member"
+        or path.startswith("/member/")
+        or path.startswith("/_member/")
+    )
+    response.headers["Cache-Control"] = "no-store" if no_store else response.headers.get("Cache-Control", "")
     return response
 
 
@@ -464,11 +490,20 @@ def auth_status(request: Request) -> dict[str, Any]:
 
 
 @app.post("/api/auth/login")
-def auth_login(body: LoginBody, request: Request) -> JSONResponse:
+async def auth_login(request: Request) -> Response:
     if not AUTH_REQUIRED:
-        raise HTTPException(status_code=404, detail="目前不需登入")
-    result = login(body.account, body.pin, request)
-    user = row_to_dict(connect().execute("SELECT * FROM users WHERE id = ?", (result["user_id"],)).fetchone())
+        return await proxy_to_member_service(request, "/api/auth/login")
+    try:
+        payload = await request.json()
+        body = LoginBody.model_validate(payload)
+    except Exception as exc:
+        raise HTTPException(status_code=422, detail="登入資料格式錯誤") from exc
+    def _do_invite_login():
+        res = login(body.account, body.pin, request)
+        usr = row_to_dict(connect().execute("SELECT * FROM users WHERE id = ?", (res["user_id"],)).fetchone())
+        return res, usr
+
+    result, user = await run_in_threadpool(_do_invite_login)
     payload = {
         "ok": True,
         "user": public_user(user),
@@ -481,12 +516,42 @@ def auth_login(body: LoginBody, request: Request) -> JSONResponse:
 
 
 @app.post("/api/auth/logout")
-def auth_logout(request: Request) -> JSONResponse:
+async def auth_logout(request: Request) -> Response:
     if AUTH_REQUIRED:
-        logout(request)
-    resp = JSONResponse({"ok": True})
-    if AUTH_REQUIRED:
+        await run_in_threadpool(logout, request)
+        resp = JSONResponse({"ok": True}, headers={"Cache-Control": "no-store"})
         clear_session_cookie(resp)
+        if (request.cookies.get("tmf_member") or "").strip():
+            upstream_resp = await proxy_to_member_service(request, "/api/auth/logout")
+            if 200 <= upstream_resp.status_code < 300:
+                for cookie in upstream_resp.headers.getlist("set-cookie"):
+                    resp.headers.append("set-cookie", cookie)
+                if not response_clears_tmf_member(resp):
+                    clear_tmf_member_cookie(resp)
+            else:
+                err_resp = JSONResponse(
+                    {
+                        "ok": False,
+                        "local_logged_out": True,
+                        "member_logged_out": False,
+                        "detail": "會員登出失敗，請重新嘗試",
+                    },
+                    status_code=upstream_resp.status_code,
+                    headers={"Cache-Control": "no-store"},
+                )
+                clear_session_cookie(err_resp)
+                return err_resp
+        else:
+            clear_tmf_member_cookie(resp)
+        return resp
+    if request.cookies.get("tmf_member"):
+        resp = await proxy_to_member_service(request, "/api/auth/logout")
+        if 200 <= resp.status_code < 300 and not response_clears_tmf_member(resp):
+            clear_tmf_member_cookie(resp)
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
+    resp = JSONResponse({"ok": True}, headers={"Cache-Control": "no-store"})
+    clear_tmf_member_cookie(resp)
     return resp
 
 
@@ -1011,10 +1076,20 @@ def billing_create_order(body: OrderBody, request: Request) -> dict[str, Any]:
     return payload
 
 
+def _should_proxy_member_orders(request: Request) -> bool:
+    return bool((request.cookies.get("tmf_member") or "").strip())
+
+
 @app.get("/api/billing/orders")
-def billing_list_orders(request: Request) -> dict[str, Any]:
-    owner = _owner_id(request)
-    return list_orders_for_owner(owner)
+async def billing_list_orders(request: Request) -> Response:
+    if _should_proxy_member_orders(request):
+        return await proxy_to_member_service(request, "/api/billing/orders")
+
+    def _list_local_orders():
+        owner = _owner_id(request)
+        return list_orders_for_owner(owner)
+
+    return JSONResponse(await run_in_threadpool(_list_local_orders))
 
 
 @app.get("/api/billing/orders/{order_id}")
@@ -1167,6 +1242,36 @@ async def oral_generate(request: Request) -> dict[str, Any]:
                 if hasattr(maybe_awaitable, "__await__"):
                     await maybe_awaitable
     return await run_in_threadpool(generate_oral_questions, text, owner)
+
+
+@app.api_route("/_member/{path:path}", methods=["GET", "HEAD"])
+async def member_asset_proxy(request: Request, path: str) -> Response:
+    return await proxy_to_member_service(request)
+
+
+@app.api_route("/member", methods=["GET", "HEAD", "POST"])
+async def member_root_proxy(request: Request) -> Response:
+    return await proxy_to_member_service(request)
+
+
+@app.api_route("/member/{path:path}", methods=["GET", "HEAD", "POST"])
+async def member_page_proxy(request: Request, path: str) -> Response:
+    return await proxy_to_member_service(request)
+
+
+@app.post("/api/auth/register")
+async def member_register_proxy(request: Request) -> Response:
+    return await proxy_to_member_service(request)
+
+
+@app.get("/api/auth/me")
+async def member_me_proxy(request: Request) -> Response:
+    return await proxy_to_member_service(request)
+
+
+@app.api_route("/api/billing/newebpay/{path:path}", methods=["GET", "POST"])
+async def member_newebpay_proxy(request: Request, path: str) -> Response:
+    return await proxy_to_member_service(request)
 
 
 register_page_routes(app)

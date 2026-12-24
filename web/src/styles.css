@@ -238,6 +238,16 @@ h3 {
   flex: 0 0 auto;
 }
 
+.header-end {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  min-width: 0;
+  flex: 0 1 auto;
+  margin-left: auto;
+}
+
 .header-status {
   display: flex;
   align-items: center;
@@ -247,6 +257,15 @@ h3 {
   font-size: 13px;
   font-weight: 400;
   line-height: 1.4;
+}
+
+[data-tmf-member-slot] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .status-dot {
@@ -2016,6 +2035,11 @@ input[type="file"] {
     gap: 8px;
   }
 
+  .header-end {
+    margin-left: 0;
+    gap: 8px;
+  }
+
   .workspace {
     display: flex;
     flex-direction: column;
@@ -2112,6 +2136,10 @@ input[type="file"] {
   }
 
   .header-status-text {
+    max-width: 46vw;
+  }
+
+  [data-tmf-member-slot] {
     max-width: 46vw;
   }
 
@@ -2495,6 +2523,11 @@ input[type="file"] {
   .nav-toggle {
     display: inline-flex;
     margin-left: auto;
+  }
+
+  .header-end {
+    margin-left: 0;
+    flex: 0 0 auto;
   }
 
   .site-nav {

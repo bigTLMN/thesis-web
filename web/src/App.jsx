@@ -242,6 +242,12 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (!boot) {
+      window.TMFMember?.refresh?.();
+    }
+  }, [boot]);
+
+  useEffect(() => {
     if (!job || !["queued", "inspecting", "fixing"].includes(job.status)) return;
     const polledId = job.id;
     const t = setInterval(async () => {
@@ -1328,9 +1334,12 @@ export default function App() {
             </a>
           ))}
         </nav>
-        <div className="header-status" title={headerStatus}>
-          <span className={`status-dot ${statusTone}`} />
-          <span className="header-status-text">{headerStatus}</span>
+        <div className="header-end">
+          <div className="header-status" title={headerStatus}>
+            <span className={`status-dot ${statusTone}`} />
+            <span className="header-status-text">{headerStatus}</span>
+          </div>
+          <span data-tmf-member-slot></span>
         </div>
       </header>
 

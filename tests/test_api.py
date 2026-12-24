@@ -48,11 +48,11 @@ def test_frontend_has_no_login_gate(client):
     assert "邀請碼" not in html
     assert "登入" not in html
     assert 'id="root"' in html
-    marker = 'src="'
+    marker = 'type="module"'
     if marker in html:
-        start = html.index(marker) + len(marker)
-        end = html.index('"', start)
-        asset = html[start:end]
+        module_at = html.index(marker)
+        src_at = html.index('src="', module_at) + len('src="')
+        asset = html[src_at : html.index('"', src_at)]
         js = client.get(asset)
         assert js.status_code == 200
         assert "邀請碼" not in js.text
