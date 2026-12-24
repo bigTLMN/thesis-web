@@ -89,7 +89,7 @@ export const LANDING_FAQ = [
   {
     id: "privacy",
     question: "論文檔案會保存多久？",
-    answer: "無需登入即可使用。上傳檔案會在 7 天後自動清除，原檔不會被覆寫。",
+    answer: "免帳號即可使用。上傳檔案會在 7 天後自動清除，原檔不會被覆寫。",
   },
   {
     id: "oral",

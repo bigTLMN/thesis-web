@@ -3,13 +3,31 @@ from __future__ import annotations
 import ctypes
 import hashlib
 import hmac
+import os
 from ctypes import POINTER, byref, c_char_p, c_int, c_void_p, create_string_buffer
 from typing import Any
 from urllib.parse import quote_plus
 
 
 def _load_libcrypto() -> ctypes.CDLL:
-    for name in ("libcrypto.so.3", "libcrypto.so.1.1", "libcrypto.so"):
+    names = ["libcrypto.so.3", "libcrypto.so.1.1", "libcrypto.so"]
+    if os.name == "nt":
+        names.extend(
+            [
+                "libcrypto-3-x64.dll",
+                "libcrypto-3.dll",
+                "libcrypto-1_1-x64.dll",
+                "libeay32.dll",
+                "libcrypto.dll",
+            ]
+        )
+        git_bin = r"C:\Program Files\Git\mingw64\bin"
+        if os.path.isdir(git_bin):
+            add_dll = getattr(os, "add_dll_directory", None)
+            if callable(add_dll):
+                add_dll(git_bin)
+            names.append(os.path.join(git_bin, "libcrypto-3-x64.dll"))
+    for name in names:
         try:
             return ctypes.CDLL(name)
         except OSError:

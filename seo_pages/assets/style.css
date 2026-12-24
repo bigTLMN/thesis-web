@@ -1,0 +1,46 @@
+:root{--bg:#f7f8fb;--card:#fff;--text:#1f2933;--muted:#5f6b7a;--brand:#1d4e89;--brand2:#e8f0fa;--accent:#c2410c;--line:#e3e8ef}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--text);line-height:1.65}
+a{color:var(--brand);text-decoration:none}a:hover{text-decoration:underline}
+.wrap{max-width:1040px;margin:0 auto;padding:0 16px}
+header.site{background:var(--brand);color:#fff;padding:14px 0}
+header.site a{color:#fff;font-weight:700;font-size:1.05rem}
+nav.bc{font-size:.9rem;color:var(--muted);margin:16px 0 4px}
+nav.bc ol{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:6px}
+nav.bc li+li::before{content:"›";margin-right:6px;color:#9aa5b1}
+main{padding-bottom:32px}
+h1{font-size:1.7rem;line-height:1.35;margin:12px 0 8px}
+h2{font-size:1.2rem;margin:0 0 12px}
+.lead{color:var(--muted);margin:0 0 16px}
+section,.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:16px 0}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:16px 0}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.stat .n{font-size:1.6rem;font-weight:700;color:var(--brand)}
+.stat .l{font-size:.88rem;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:.95rem}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--brand2);font-weight:600}
+td.num,th.num{text-align:right;white-space:nowrap}
+.bar{display:inline-block;height:8px;background:var(--brand);border-radius:4px;vertical-align:middle;min-width:2px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.cols section{margin:0}
+ol.rank{margin:0;padding-left:1.6em}ol.rank li{margin:4px 0}
+ol.rank .c{color:var(--muted);font-size:.88rem;margin-left:6px}
+ul.theses{list-style:none;padding:0;margin:0}
+ul.theses li{padding:9px 0;border-bottom:1px solid var(--line)}
+ul.theses .meta{display:block;color:var(--muted);font-size:.85rem}
+.tags{display:flex;flex-wrap:wrap;gap:8px;padding:0;margin:0;list-style:none}
+.tags li{background:var(--brand2);border-radius:999px;padding:4px 12px;font-size:.92rem}
+.tags .c{color:var(--muted);font-size:.8rem;margin-left:4px}
+.cta{background:linear-gradient(135deg,#fff7ed,#ffedd5);border:1px solid #fed7aa;border-radius:12px;padding:20px;margin:24px 0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.cta p{margin:4px 0 0;color:#7c2d12}
+.cta h2{margin:0;color:#7c2d12}
+.btn{display:inline-block;background:var(--accent);color:#fff;padding:10px 18px;border-radius:8px;font-weight:700}
+.btn:hover{text-decoration:none;opacity:.92}
+input.search{width:100%;padding:12px 14px;font-size:1rem;border:1px solid #cbd5e1;border-radius:10px;background:#fff}
+.schools{list-style:none;padding:0;margin:12px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.schools li{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;justify-content:space-between;gap:8px}
+.schools .c{color:var(--muted);font-size:.85rem;white-space:nowrap}
+footer.site{border-top:1px solid var(--line);padding:20px 0 32px;color:var(--muted);font-size:.88rem}
+.tablewrap{overflow-x:auto}
+@media (max-width:520px){h1{font-size:1.4rem}section,.card{padding:14px}}

@@ -1,8 +1,10 @@
 import { landingData } from "./landingData.js";
 
-export default function LandingSections({ onSelectPlan, busy }) {
+export default function LandingSections({ onSelectPlan, busy, showIntro = true, showPlans = true }) {
   return (
     <div className="landing-sections">
+      {showIntro ? (
+      <>
       <section className="landing-block" aria-labelledby="landing-pain-title">
         <h2 id="landing-pain-title">為什麼要先做格式健檢</h2>
         <p className="landing-block-lead">先確認問題再決定是否修復，避免送印前才發現整份版面需要重排。</p>
@@ -62,7 +64,10 @@ export default function LandingSections({ onSelectPlan, busy }) {
           ))}
         </div>
       </section>
+      </>
+      ) : null}
 
+      {showPlans ? (
       <section className="landing-block" id="landing-plans" aria-labelledby="landing-plan-title">
         <h2 id="landing-plan-title">價格方案</h2>
         <p className="landing-block-lead">免費健檢可先看問題清單；需要一鍵修復與下載時再解鎖。</p>
@@ -89,6 +94,7 @@ export default function LandingSections({ onSelectPlan, busy }) {
           ))}
         </div>
       </section>
+      ) : null}
     </div>
   );
 }

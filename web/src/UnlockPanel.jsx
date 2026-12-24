@@ -7,6 +7,8 @@ export default function UnlockPanel({
   entitlement,
   pendingOrder,
   billingProvider,
+  paymentsEnabled = true,
+  paymentsMessage = "",
   busy,
   payBusy,
   onSelectPlan,
@@ -39,7 +41,11 @@ export default function UnlockPanel({
         </p>
       ) : null}
 
-      {!unlocked ? (
+      {!unlocked && !paymentsEnabled ? (
+        <p className="unlock-status is-locked">{paymentsMessage || "目前尚未開放付款"}</p>
+      ) : null}
+
+      {!unlocked && paymentsEnabled ? (
         <div className="unlock-plan-row">
           {PAID_PLANS.map((plan) => (
             <button
@@ -90,8 +96,10 @@ export default function UnlockPanel({
             下載修好的 .docx
           </button>
         </div>
-      ) : (
+      ) : paymentsEnabled ? (
         <p className="muted">解鎖入口：選擇 NT$149 單次修復，或 NT$399 論文季無限次。</p>
+      ) : (
+        <p className="muted">免費健檢可查看問題清單。目前尚未開放付款，因此還不能解鎖修復下載。</p>
       )}
     </section>
   );

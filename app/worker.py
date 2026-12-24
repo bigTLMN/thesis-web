@@ -14,6 +14,7 @@ from typing import Any
 from app.config import FILE_TTL_DAYS, UPLOAD_DIR
 from app.db import connect, dumps, loads, row_to_dict, tx, utcnow
 from app.engine.fix import fix_docx
+from app.engine.finding_copy import decorate_finding
 from app.engine.inspect import _manual_guide_for, compute_health_score, inspect_docx
 from app.engine.profile import is_builtin_profile, load_builtin, merge_rules, get_profile
 from app.engine.safety import DocxSafetyError, validate_upload
@@ -444,18 +445,20 @@ def get_job(job_id: str, session_id: str | None = None) -> dict[str, Any] | None
         if autofixable:
             manual_guide = None
         findings.append(
-            {
-                "id": _public_finding_id(job_id, r["id"]),
-                "rule_id": rule_id,
-                "severity": r["severity"],
-                "category": r["category"],
-                "location": loads(r["location_json"], {}),
-                "message": r["message"],
-                "current": r["current_value"],
-                "expected": r["expected_value"],
-                "autofixable": autofixable,
-                "manual_guide": manual_guide,
-            }
+            decorate_finding(
+                {
+                    "id": _public_finding_id(job_id, r["id"]),
+                    "rule_id": rule_id,
+                    "severity": r["severity"],
+                    "category": r["category"],
+                    "location": loads(r["location_json"], {}),
+                    "message": r["message"],
+                    "current": r["current_value"],
+                    "expected": r["expected_value"],
+                    "autofixable": autofixable,
+                    "manual_guide": manual_guide,
+                }
+            )
         )
     job["findings"] = findings
     job["preview"] = loads(job.pop("preview_json"), [])

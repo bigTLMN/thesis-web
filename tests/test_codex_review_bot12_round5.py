@@ -220,7 +220,10 @@ def test_prepare_test_data_rejects_symlink_without_following(tmp_path):
     secret = outside / "keep-me.txt"
     secret.write_text("safe", encoding="utf-8")
     link = allowed / "thesis-monetization-pytest"
-    link.symlink_to(outside, target_is_directory=True)
+    try:
+        link.symlink_to(outside, target_is_directory=True)
+    except OSError as exc:
+        pytest.skip(f"此環境無法建立符號連結：{exc}")
 
     with pytest.raises(RuntimeError, match="符號連結"):
         prepare_test_data_dir(link, (allowed,))
@@ -255,7 +258,10 @@ def test_prepare_test_data_clears_files_under_allowed_root(tmp_path):
     stale = nested / "old.bin"
     stale.write_bytes(b"stale")
     nested_link = nested / "alias.bin"
-    nested_link.symlink_to(stale)
+    try:
+        nested_link.symlink_to(stale)
+    except OSError as exc:
+        pytest.skip(f"此環境無法建立符號連結：{exc}")
 
     prepare_test_data_dir(data, (allowed,))
 

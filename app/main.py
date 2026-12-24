@@ -9,7 +9,7 @@ from urllib.parse import parse_qsl
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.exception_handlers import http_exception_handler
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from starlette.concurrency import run_in_threadpool
@@ -47,12 +47,26 @@ from app.config import (
 )
 from app.db import connect, dumps, init_db, loads, row_to_dict, tx, utcnow
 from app.engine.demo import DEMO_FILENAME, build_demo_thesis_bytes
+from app.legal_pages import ABOUT_HTML, PRIVACY_HTML, TERMS_HTML
+from app.ndltd_pages import (
+    schools_file,
+    schools_index,
+    schools_redirect,
+    sitemap_response,
+    topics_file,
+)
 from app.engine.profile import BUILTIN_ORDER, DEFAULT_PROFILE_ID, list_profiles, load_builtin, sanitize_rules
 from app.engine.safety import DocxSafetyError
 from app.limits import UploadGuardMiddleware, check_disk_quota, clear_upload_tmp
 from app.oral import extract_docx_text, extract_txt_text, generate_oral_questions
 from app.payments.plans import public_plans
-from app.payments.provider import get_provider, require_configured_provider, require_provider_ready
+from app.payments.provider import (
+    KNOWN_PAYMENT_PROVIDERS,
+    get_provider,
+    payment_provider_name,
+    require_configured_provider,
+    require_provider_ready,
+)
 from app.payments.store import (
     bind_unfulfilled_single_fix,
     can_download_fixed,
@@ -256,6 +270,66 @@ def robots_txt() -> Response:
 @app.get("/sitemap.xml")
 def sitemap_xml() -> Response:
     return Response(SITEMAP_XML, media_type="application/xml; charset=utf-8")
+
+
+@app.get("/sitemap-ndltd-index.xml")
+def sitemap_ndltd_index() -> Response:
+    return sitemap_response("sitemap-ndltd-index.xml")
+
+
+@app.get("/sitemap-schools.xml")
+def sitemap_schools() -> Response:
+    return sitemap_response("sitemap-schools.xml")
+
+
+@app.get("/sitemap-topics.xml")
+def sitemap_topics() -> Response:
+    return sitemap_response("sitemap-topics.xml")
+
+
+@app.get("/privacy")
+def privacy_page() -> HTMLResponse:
+    return HTMLResponse(PRIVACY_HTML, media_type="text/html; charset=utf-8")
+
+
+@app.get("/terms")
+def terms_page() -> HTMLResponse:
+    return HTMLResponse(TERMS_HTML, media_type="text/html; charset=utf-8")
+
+
+@app.get("/about")
+def about_page() -> HTMLResponse:
+    return HTMLResponse(ABOUT_HTML, media_type="text/html; charset=utf-8")
+
+
+@app.get("/schools")
+def schools_no_slash():
+    return schools_redirect()
+
+
+@app.get("/schools/")
+def schools_home():
+    return schools_index()
+
+
+@app.get("/schools/{full_path:path}")
+def schools_pages(full_path: str):
+    return schools_file(full_path)
+
+
+@app.get("/topics")
+def topics_no_slash():
+    return RedirectResponse(url="/topics/index.html", status_code=307)
+
+
+@app.get("/topics/")
+def topics_home():
+    return topics_file("index.html")
+
+
+@app.get("/topics/{full_path:path}")
+def topics_pages(full_path: str):
+    return topics_file(full_path)
 
 
 @app.get("/favicon.ico")
@@ -819,7 +893,14 @@ async def _callback_payload(request: Request) -> dict[str, Any]:
 @app.get("/api/billing/plans")
 def billing_plans(request: Request) -> dict[str, Any]:
     _owner_id(request)
-    return {"plans": public_plans(), "provider": require_configured_provider()}
+    name = payment_provider_name()
+    if name not in KNOWN_PAYMENT_PROVIDERS:
+        return {
+            "plans": [],
+            "payments_enabled": False,
+            "message": "目前尚未開放付款",
+        }
+    return {"plans": public_plans(), "provider": name, "payments_enabled": True}
 
 
 @app.post("/api/billing/orders")
@@ -1008,6 +1089,11 @@ if WEB_DIST.exists():
             raise HTTPException(status_code=404, detail="找不到")
         if full_path.startswith("assets/"):
             raise HTTPException(status_code=404, detail="找不到")
+        spa_pages = {"guide", "pricing", "oral"}
+        if full_path.rstrip("/") in spa_pages:
+            index = WEB_DIST / "index.html"
+            if index.exists():
+                return FileResponse(index)
         candidate = (WEB_DIST / full_path).resolve()
         web_root = WEB_DIST.resolve()
         if (

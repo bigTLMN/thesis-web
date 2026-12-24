@@ -1,6 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, download, paymentRequiredMessage } from "./api.js";
 import { computeInlineDiff } from "./diff.js";
+import {
+  categoryLabel,
+  displayParagraphNumber,
+  howToFix,
+  locationLabel,
+  severityLabel,
+  studentMessage,
+} from "./findingDisplay.js";
 import LandingSections from "./landing/LandingSections.jsx";
 import OralPanel from "./OralPanel.jsx";
 import OrdersPanel from "./OrdersPanel.jsx";
@@ -36,14 +44,22 @@ const FINDING_FILTERS = [
   { id: "autofix", label: "可自動修復" },
 ];
 
-const SCHOOL_PRESETS = [
-  { id: "tw-thesis-default", label: "台灣碩論通用" },
-  { id: "ntu-thesis", label: "台大" },
-  { id: "nthu-thesis", label: "清大" },
-  { id: "nycu-thesis", label: "陽明交大" },
-  { id: "ncku-thesis", label: "成大" },
-  { id: "nccu-thesis", label: "政大" },
+const NAV_LINKS = [
+  { href: "/", label: "開始健檢" },
+  { href: "/guide", label: "使用說明" },
+  { href: "/pricing", label: "價格與訂單" },
+  { href: "/oral", label: "口試練習" },
+  { href: "/schools/", label: "論文資料庫" },
+  { href: "/about", label: "關於本站" },
 ];
+
+function currentPage() {
+  const path = (window.location.pathname || "/").replace(/\/+$/, "") || "/";
+  if (path === "/guide") return "guide";
+  if (path === "/pricing") return "pricing";
+  if (path === "/oral") return "oral";
+  return "home";
+}
 
 const MOBILE_PANES = [
   { id: "body", label: "內文" },
@@ -204,6 +220,11 @@ export default function App() {
   const [mobilePane, setMobilePane] = useState("inspect");
   const [entitlement, setEntitlement] = useState(null);
   const [billingProvider, setBillingProvider] = useState("");
+  const [paymentsEnabled, setPaymentsEnabled] = useState(true);
+  const [paymentsMessage, setPaymentsMessage] = useState("");
+  const [navOpen, setNavOpen] = useState(false);
+  const [page] = useState(() => currentPage());
+  const [openTech, setOpenTech] = useState({});
   const [pendingOrder, setPendingOrder] = useState(null);
   const [orders, setOrders] = useState([]);
   const [payBusy, setPayBusy] = useState(false);
@@ -335,7 +356,7 @@ export default function App() {
     if (!query) return [];
     const hash = query.match(/^#(\d+)$/);
     if (hash) {
-      const idx = Number(hash[1]);
+      const idx = Number(hash[1]) - 1;
       return viewerParagraphs.filter((p) => p.paragraph_index === idx).map((p) => p.paragraph_index);
     }
     const needle = query.toLowerCase();
@@ -374,9 +395,14 @@ export default function App() {
   async function refreshBilling() {
     try {
       const data = await api("/api/billing/plans");
-      setBillingProvider(data.provider || "");
+      const enabled = data.payments_enabled !== false && Array.isArray(data.plans) && data.plans.length > 0;
+      setPaymentsEnabled(enabled);
+      setPaymentsMessage(enabled ? "" : (data.message || "目前尚未開放付款"));
+      setBillingProvider(enabled ? (data.provider || "") : "");
     } catch {
       setBillingProvider("");
+      setPaymentsEnabled(false);
+      setPaymentsMessage("目前尚未開放付款");
     }
     await refreshEntitlement(jobIdRef.current);
     await refreshOrders();
@@ -424,6 +450,10 @@ export default function App() {
     }
   }
   function paymentHint(message) {
+    if (!paymentsEnabled) {
+      setError(paymentsMessage || "目前尚未開放付款");
+      return;
+    }
     setError(message || "一鍵修復與下載需先解鎖。請選擇 NT$149 單次修復或 NT$399 論文季方案。");
   }
   function isUnlocked() {
@@ -433,6 +463,10 @@ export default function App() {
     const targetId = job ? "unlock-panel-title" : "landing-plans";
     document.getElementById(targetId)?.scrollIntoView({ behavior: "smooth", block: "start" });
     if (!job) {
+      if (!paymentsEnabled) {
+        paymentHint(paymentsMessage || "目前尚未開放付款");
+        return;
+      }
       paymentHint("請選擇 NT$149 單次修復（需先完成健檢）或 NT$399 論文季方案以解鎖。");
     }
   }
@@ -562,7 +596,11 @@ export default function App() {
         return;
       }
       if (!isUnlocked()) {
-        paymentHint("修復檔尚未解鎖。免費健檢可查看問題清單；請選擇 NT$149 單次修復或 NT$399 論文季方案後再下載。");
+        paymentHint(
+          paymentsEnabled
+            ? "修復檔尚未解鎖。免費健檢可查看問題清單；請選擇 NT$149 單次修復或 NT$399 論文季方案後再下載。"
+            : (paymentsMessage || "目前尚未開放付款"),
+        );
         return;
       }
       setError(err.message || "下載失敗");
@@ -573,6 +611,10 @@ export default function App() {
     const planId = plan?.planId || plan?.id;
     if (!planId || planId === "free_check") {
       if (!job) fileInputRef.current?.click();
+      return;
+    }
+    if (!paymentsEnabled) {
+      setError(paymentsMessage || "目前尚未開放付款");
       return;
     }
     if (planId === "single_fix" && !job) {
@@ -655,7 +697,11 @@ export default function App() {
   async function runUnlockFix() {
     if (!job) return;
     if (!isUnlocked()) {
-      paymentHint("尚未解鎖一鍵修復。請選擇 NT$149 單次修復或 NT$399 論文季方案。");
+      paymentHint(
+        paymentsEnabled
+          ? "尚未解鎖一鍵修復。請選擇 NT$149 單次修復或 NT$399 論文季方案。"
+          : (paymentsMessage || "目前尚未開放付款"),
+      );
       return;
     }
     const requestJobId = job.id;
@@ -699,7 +745,11 @@ export default function App() {
     if (!job) return;
     if (!isUnlocked()) {
       requestUnlock();
-      paymentHint("一鍵修復需先解鎖。請選擇 NT$149 單次修復或 NT$399 論文季方案。");
+      paymentHint(
+        paymentsEnabled
+          ? "一鍵修復需先解鎖。請選擇 NT$149 單次修復或 NT$399 論文季方案。"
+          : (paymentsMessage || "目前尚未開放付款"),
+      );
       return;
     }
     const requestJobId = job.id;
@@ -1046,7 +1096,7 @@ export default function App() {
   function renderProfilePicker(compact) {
     return (
       <div className={compact ? "profile-edit" : ""}>
-        {compact ? null : <label className="field-label" htmlFor="profile-select-hero">系所規則</label>}
+        {compact ? null : <label className="field-label" htmlFor="profile-select-hero">選擇學校或系所規則</label>}
         <div className={compact ? "" : "profile-row"}>
           <select
             id={compact ? "profile-select-side" : "profile-select-hero"}
@@ -1088,11 +1138,11 @@ export default function App() {
           className="doc-search-input"
           type="search"
           value={searchQuery}
-          placeholder="搜尋段落關鍵字或 #編號（按 / 快速搜尋）"
+          placeholder="搜尋段落關鍵字或 #編號，編號從 1 開始（按 / 快速搜尋）"
           aria-label="搜尋段落關鍵字或編號"
           onChange={(e) => setSearchQuery(e.target.value)}
         />
-        <span className="doc-search-count">{total ? `${current} / ${total}` : "0 / 0"}</span>
+        <span className="doc-search-count">{total ? `${current} / ${total}` : "尚無符合"}</span>
         <button className="btn btn-secondary btn-sm" type="button" disabled={!total} onClick={() => stepSearch(-1)}>上一個</button>
         <button className="btn btn-secondary btn-sm" type="button" disabled={!total} onClick={() => stepSearch(1)}>下一個</button>
       </div>
@@ -1171,7 +1221,7 @@ export default function App() {
                 >
                   <span className="badge warn">{issue.kind === "duplicate" ? "重號" : "跳號"}</span>
                   <span className="caption-issue-text">{issue.message}</span>
-                  <span className="caption-issue-meta">段落 {issue.paragraph}</span>
+                  <span className="caption-issue-meta">第 {displayParagraphNumber(issue.paragraph)} 段</span>
                 </button>
               ))}
             </div>
@@ -1256,38 +1306,88 @@ export default function App() {
       />
       <header className="app-header">
         <div className="brand">
-          <span className="brand-mark" aria-hidden="true" />
-          <span className="brand-name">論文格式健檢</span>
-          <span className="brand-phase">Phase 2</span>
+          <a className="brand-home" href="/">
+            <span className="brand-mark" aria-hidden="true" />
+            <span className="brand-name">論文格式健檢</span>
+          </a>
         </div>
+        <button
+          className="nav-toggle"
+          type="button"
+          aria-expanded={navOpen}
+          aria-controls="site-nav"
+          onClick={() => setNavOpen((prev) => !prev)}
+        >
+          {navOpen ? "關閉選單" : "選單"}
+        </button>
+        <nav id="site-nav" className={`site-nav ${navOpen ? "is-open" : ""}`} aria-label="網站導覽">
+          {NAV_LINKS.map((item) => (
+            <a key={item.href} href={item.href} onClick={() => setNavOpen(false)}>
+              {item.label}
+            </a>
+          ))}
+        </nav>
         <div className="header-status" title={headerStatus}>
           <span className={`status-dot ${statusTone}`} />
           <span className="header-status-text">{headerStatus}</span>
         </div>
       </header>
 
-      {!job ? (
+      {!job && page === "guide" ? (
+        <section className="landing">
+          <div className="landing-inner landing-inner-wide">
+            <h1 className="hero-title">使用說明</h1>
+            <p className="hero-lead">這裡整理健檢原因、各校參考規則與常見問題。要開始檢查，請回到首頁上傳或試玩範例。</p>
+            <LandingSections onSelectPlan={startCheckout} busy={busy || payBusy} showPlans={false} />
+            <p className="landing-back"><a href="/">回到首頁開始健檢</a></p>
+          </div>
+        </section>
+      ) : null}
+
+      {!job && page === "pricing" ? (
+        <section className="landing">
+          <div className="landing-inner landing-inner-wide">
+            <h1 className="hero-title">價格與訂單</h1>
+            {paymentsEnabled ? (
+              <p className="hero-lead">免費健檢可先看問題清單。若之後開放修復下載，會在這個頁面顯示方案。</p>
+            ) : (
+              <p className="hero-lead">{paymentsMessage || "目前尚未開放付款"}。你仍可免費健檢與試玩範例論文。</p>
+            )}
+            {error ? <div className="banner banner-error">{error}</div> : null}
+            <LandingSections onSelectPlan={startCheckout} busy={busy || payBusy} showIntro={false} />
+            <OrdersPanel orders={orders} job={job} payBusy={payBusy} onBindOrder={bindUnfulfilledOrder} />
+            {pendingOrder && (pendingOrder.provider === "mock" || billingProvider === "mock") ? (
+              <div className="landing-checkout">
+                <h2>模擬付款</h2>
+                <p>
+                  已建立訂單，方案 {pendingOrder.plan_id === "season_pass" ? "論文季無限次" : "單次修復"}，金額 NT${pendingOrder.amount_twd}。
+                </p>
+                <button className="btn btn-accent" type="button" disabled={payBusy} onClick={() => mockPay(pendingOrder.id)}>
+                  {payBusy ? "模擬付款中…" : "模擬付款"}
+                </button>
+              </div>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+
+      {!job && page === "oral" ? (
+        <section className="landing">
+          <div className="landing-inner landing-inner-wide">
+            <h1 className="hero-title">口試練習</h1>
+            <p className="hero-lead">可貼上摘要或上傳文字檔，產生口試練習題。這不會改動你的論文檔案。</p>
+            {error ? <div className="banner banner-error">{error}</div> : null}
+            <OralPanel unlockEpoch={unlockEpoch} onNeedUnlock={requestUnlock} />
+          </div>
+        </section>
+      ) : null}
+
+      {!job && page === "home" ? (
         <section className="landing">
           <div className="landing-inner">
-            <div className="hero-kicker">無需登入 · 檔案 7 天後自動清除</div>
+            <div className="hero-kicker">免帳號即可使用 · 檔案 7 天後自動清除</div>
             <h1 className="hero-title">論文格式健檢</h1>
-            <p className="hero-lead">上傳 Word 論文，依系所規則檢查格式、保守修復，並可對單一段落做 AI 學術潤稿。原檔不會被覆寫。</p>
-
-            <div className="school-presets" role="listbox" aria-label="系所預設">
-              {SCHOOL_PRESETS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="option"
-                  aria-selected={profileId === item.id}
-                  className={`pill ${profileId === item.id ? "is-active" : ""}`}
-                  disabled={Boolean(busy)}
-                  onClick={() => onProfileChange(item.id)}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
+            <p className="hero-lead">上傳 Word 論文後，系統會對照學校格式規定，用白話告訴你哪裡要改、以及在 Word 裡怎麼調。</p>
 
             {busy ? <div className="banner banner-busy"><span className="spinner" />{busy}</div> : null}
             {error ? <div className="banner banner-error">{error}</div> : null}
@@ -1331,18 +1431,18 @@ export default function App() {
             <div className="steps">
               <article className="step">
                 <div className="step-index">1</div>
-                <h3>上傳與健檢</h3>
-                <p>選擇系所模板後上傳，系統會抽出章節並標出格式問題。</p>
+                <h3>先看問題</h3>
+                <p>上傳或試玩後，會列出格式哪裡和學校規定不同。</p>
               </article>
               <article className="step">
                 <div className="step-index">2</div>
-                <h3>勾選修復</h3>
-                <p>只修復可安全自動處理的項目，並可下載新的 _fixed.docx。</p>
+                <h3>知道怎麼改</h3>
+                <p>每一項都會寫在哪一段，以及在 Word 裡的修改步驟。</p>
               </article>
               <article className="step">
                 <div className="step-index">3</div>
-                <h3>單段 AI 潤稿</h3>
-                <p>只送出你選取的段落，確認建議後再寫回 Word。</p>
+                <h3>原檔不會被覆寫</h3>
+                <p>系統另外產生結果，你原本上傳的檔案會保留。</p>
               </article>
             </div>
 
@@ -1360,23 +1460,23 @@ export default function App() {
               </div>
             ) : null}
 
-            <LandingSections onSelectPlan={startCheckout} busy={busy || payBusy} />
-            <OrdersPanel orders={orders} job={job} payBusy={payBusy} onBindOrder={bindUnfulfilledOrder} />
-            {pendingOrder && (pendingOrder.provider === "mock" || billingProvider === "mock") ? (
-              <div className="landing-checkout">
-                <h2>模擬付款</h2>
-                <p>
-                  已建立訂單，方案 {pendingOrder.plan_id === "season_pass" ? "論文季無限次" : "單次修復"}，金額 NT${pendingOrder.amount_twd}。
-                </p>
-                <button className="btn btn-accent" type="button" disabled={payBusy} onClick={() => mockPay(pendingOrder.id)}>
-                  {payBusy ? "模擬付款中…" : "模擬付款"}
-                </button>
-              </div>
-            ) : null}
-            <OralPanel unlockEpoch={unlockEpoch} onNeedUnlock={requestUnlock} />
+            <p className="landing-more">
+              想先了解規則或查各校論文？可到
+              <a href="/guide">使用說明</a>
+              、
+              <a href="/schools/">論文資料庫</a>
+              。
+            </p>
+            <p className="landing-more">
+              <a href="/about">關於本站</a>
+              {" · "}
+              <a href="/privacy">隱私權說明</a>
+              {" · "}
+              <a href="/terms">服務條款</a>
+            </p>
           </div>
         </section>
-      ) : (
+      ) : job ? (
         <div className={`workspace pane-${mobilePane}`}>
           <nav className="mobile-pane-switch" aria-label="工作區切換">
             {MOBILE_PANES.map((pane) => (
@@ -1454,6 +1554,8 @@ export default function App() {
               entitlement={entitlement}
               pendingOrder={pendingOrder}
               billingProvider={billingProvider}
+              paymentsEnabled={paymentsEnabled}
+              paymentsMessage={paymentsMessage}
               busy={busy}
               payBusy={payBusy}
               onSelectPlan={startCheckout}
@@ -1494,7 +1596,7 @@ export default function App() {
                     {queuedWrites.map((item) => (
                       <div className="queue-item" key={item.rewrite_id}>
                         <div className="queue-item-copy">
-                          <div className="preview-meta">段落 {item.paragraph_index}</div>
+                          <div className="preview-meta">第 {displayParagraphNumber(item.paragraph_index)} 段</div>
                           <div className="queue-item-snippet">
                             {clipSnippet(item.original_text)} → {clipSnippet(item.suggested_text)}
                           </div>
@@ -1528,7 +1630,7 @@ export default function App() {
                 className={`preview-p ${p.is_heading ? "is-heading" : ""} ${activePara === p.paragraph_index ? "is-active para-highlighted" : ""} ${isSearchHit ? "is-search-hit" : ""} ${isSearchActive ? "is-search-active" : ""}`}
                 id={`p-${p.paragraph_index}`}
               >
-                <div className="preview-meta">段落 {p.paragraph_index}{p.is_heading ? " · 標題" : ""}{p.style ? ` · ${p.style}` : ""}</div>
+                <div className="preview-meta">第 {displayParagraphNumber(p.paragraph_index)} 段{p.is_heading ? " · 標題" : ""}{p.style ? ` · ${p.style}` : ""}</div>
                 {p.text || "（空白段落）"}
                 {p.text && p.text.trim() ? (
                   <div className="para-actions">
@@ -1765,8 +1867,10 @@ export default function App() {
               <button className="btn btn-secondary btn-sm" type="button" disabled={!filteredFindings.length} onClick={() => stepFinding(-1)}>上一個</button>
               <span className="issue-stepper-index">
                 {filteredFindings.length
-                  ? `${activeFindingIndex >= 0 ? activeFindingIndex + 1 : 0} / ${filteredFindings.length}`
-                  : "0 / 0"}
+                  ? (activeFindingIndex >= 0
+                    ? `第 ${activeFindingIndex + 1} 項，共 ${filteredFindings.length} 項`
+                    : `共 ${filteredFindings.length} 項，請點選一項`)
+                  : "目前沒有項目"}
               </span>
               <button className="btn btn-secondary btn-sm" type="button" disabled={!filteredFindings.length} onClick={() => stepFinding(1)}>下一個</button>
             </div>
@@ -1781,8 +1885,8 @@ export default function App() {
                 onClick={() => activateFinding(f)}
               >
                 <header>
-                  <span className={`badge ${f.severity}`}>{f.severity}</span>
-                  {f.location?.paragraph == null ? <span className="badge doc-wide">全文件規則</span> : null}
+                  <span className={`badge ${f.severity}`}>{severityLabel(f)}</span>
+                  {f.location?.paragraph == null ? <span className="badge doc-wide">整份文件</span> : null}
                   {f.autofixable && customSelect ? (
                     <label className="fix-check" onClick={(ev) => ev.stopPropagation()}>
                       <input
@@ -1794,14 +1898,35 @@ export default function App() {
                     </label>
                   ) : !f.autofixable ? <span className="muted">僅標記</span> : null}
                 </header>
-                <p>{f.message}</p>
+                <p>{studentMessage(f)}</p>
                 <div className="finding-meta">
-                  {f.category}
-                  {f.location?.paragraph != null ? ` · 段落 ${f.location.paragraph}` : ""}
-                  {f.location?.chapter ? ` · ${f.location.chapter}` : ""}
-                  {f.current ? <> · 目前：<span className="diff">{f.current}</span></> : null}
-                  {f.expected ? <> · 規則：<span className="diff">{f.expected}</span></> : null}
+                  {categoryLabel(f)}
+                  {` · ${locationLabel(f)}`}
+                  {f.display_current ? <> · 目前：{f.display_current}</> : null}
+                  {f.display_expected ? <> · 學校規定：{f.display_expected}</> : null}
                 </div>
+                {howToFix(f) ? <p className="finding-howto">在 Word 裡怎麼改：{howToFix(f)}</p> : null}
+                {(f.technical_current || f.technical_expected || f.technical_message) ? (
+                  <div className="finding-tech" onClick={(ev) => ev.stopPropagation()}>
+                    <button
+                      className="btn btn-ghost btn-sm"
+                      type="button"
+                      aria-expanded={!!openTech[f.id]}
+                      onClick={() => setOpenTech((prev) => ({ ...prev, [f.id]: !prev[f.id] }))}
+                    >
+                      技術細節 {openTech[f.id] ? "▴" : "▾"}
+                    </button>
+                    {openTech[f.id] ? (
+                      <pre className="finding-tech-body">
+                        {[
+                          f.technical_message ? `原始說明：${f.technical_message}` : "",
+                          f.technical_current ? `原始目前值：${f.technical_current}` : "",
+                          f.technical_expected ? `原始規則值：${f.technical_expected}` : "",
+                        ].filter(Boolean).join("\n")}
+                      </pre>
+                    ) : null}
+                  </div>
+                ) : null}
                 {!f.autofixable && Array.isArray(f.manual_guide) && f.manual_guide.length ? (
                   <div className="manual-guide" onClick={(ev) => ev.stopPropagation()}>
                     <button
@@ -1830,7 +1955,15 @@ export default function App() {
             </div>
           </aside>
         </div>
-      )}
+      ) : null}
+      {!job ? (
+        <footer className="site-footer">
+          <a href="/about">關於本站</a>
+          <a href="/privacy">隱私權說明</a>
+          <a href="/terms">服務條款</a>
+          <a href="/schools/">論文資料庫</a>
+        </footer>
+      ) : null}
     </div>
   );
 }

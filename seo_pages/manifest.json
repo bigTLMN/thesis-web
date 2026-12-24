@@ -1,0 +1,1991 @@
+{
+  "schools": {
+    "s-49e723ff7d": {
+      "school": "國立陽明交通大學",
+      "count": 10836
+    },
+    "s-0ae53f54ab": {
+      "school": "國立臺灣大學",
+      "count": 10588
+    },
+    "s-3e8543a46f": {
+      "school": "國立成功大學",
+      "count": 10401
+    },
+    "s-bcbb1baeb5": {
+      "school": "國立清華大學",
+      "count": 6463
+    },
+    "s-d5682a8e7a": {
+      "school": "國立中興大學",
+      "count": 6445
+    },
+    "s-8913280648": {
+      "school": "國立臺灣科技大學",
+      "count": 6425
+    },
+    "s-3ab6d1b578": {
+      "school": "國立臺北科技大學",
+      "count": 6172
+    },
+    "s-4ff7672c96": {
+      "school": "國立臺灣師範大學",
+      "count": 6088
+    },
+    "s-4839488f8f": {
+      "school": "國立中央大學",
+      "count": 6018
+    },
+    "s-cfc3a11013": {
+      "school": "國立政治大學",
+      "count": 5844
+    },
+    "s-5511317f1d": {
+      "school": "國立高雄科技大學",
+      "count": 5239
+    },
+    "s-469ca9522e": {
+      "school": "國立中山大學",
+      "count": 5182
+    },
+    "s-303332e232": {
+      "school": "國立中正大學",
+      "count": 4431
+    },
+    "s-610fc0eaeb": {
+      "school": "逢甲大學",
+      "count": 3315
+    },
+    "s-406734a9c8": {
+      "school": "國立雲林科技大學",
+      "count": 3293
+    },
+    "s-e960e54d99": {
+      "school": "國立彰化師範大學",
+      "count": 3015
+    },
+    "s-57f1972195": {
+      "school": "中原大學",
+      "count": 2818
+    },
+    "s-414643ec30": {
+      "school": "輔仁大學",
+      "count": 2554
+    },
+    "s-11fba101fe": {
+      "school": "國立臺灣海洋大學",
+      "count": 2385
+    },
+    "s-a05897a571": {
+      "school": "國立高雄師範大學",
+      "count": 2213
+    },
+    "s-94c7934104": {
+      "school": "淡江大學",
+      "count": 2206
+    },
+    "s-d70ac4cafa": {
+      "school": "國立臺北大學",
+      "count": 2190
+    },
+    "s-3bfe2f6f0b": {
+      "school": "臺北市立大學",
+      "count": 1817
+    },
+    "s-bf1013d34d": {
+      "school": "東海大學",
+      "count": 1797
+    },
+    "s-a27f3f073f": {
+      "school": "東吳大學",
+      "count": 1770
+    },
+    "s-91c70fc7e5": {
+      "school": "國立臺北教育大學",
+      "count": 1744
+    },
+    "s-7a67db9f7c": {
+      "school": "國立東華大學",
+      "count": 1609
+    },
+    "s-2d24f4934c": {
+      "school": "長庚大學",
+      "count": 1605
+    },
+    "s-71bb57b12a": {
+      "school": "國立虎尾科技大學",
+      "count": 1540
+    },
+    "s-795c7ed099": {
+      "school": "元智大學",
+      "count": 1539
+    },
+    "s-ef6d2b69a7": {
+      "school": "國立屏東科技大學",
+      "count": 1466
+    },
+    "s-852ad859c7": {
+      "school": "銘傳大學",
+      "count": 1456
+    },
+    "s-6314222d2e": {
+      "school": "臺北醫學大學",
+      "count": 1432
+    },
+    "s-752690f33f": {
+      "school": "國立嘉義大學",
+      "count": 1425
+    },
+    "s-ba33069fa3": {
+      "school": "中國文化大學",
+      "count": 1382
+    },
+    "s-d5f86eee7d": {
+      "school": "國立臺南大學",
+      "count": 1374
+    },
+    "s-499bc98f71": {
+      "school": "國立暨南國際大學",
+      "count": 1280
+    },
+    "s-91e03fde23": {
+      "school": "國立臺中教育大學",
+      "count": 1277
+    },
+    "s-bda4663d00": {
+      "school": "國立屏東大學",
+      "count": 1246
+    },
+    "s-94d3f9f3f2": {
+      "school": "國立勤益科技大學",
+      "count": 1237
+    },
+    "s-43be5f72b6": {
+      "school": "亞洲大學",
+      "count": 1058
+    },
+    "s-41507a1f4c": {
+      "school": "高雄醫學大學",
+      "count": 1052
+    },
+    "s-dd713edacd": {
+      "school": "國立高雄大學",
+      "count": 1021
+    },
+    "s-4ee82314e6": {
+      "school": "世新大學",
+      "count": 964
+    },
+    "s-82b09e2ee9": {
+      "school": "南華大學",
+      "count": 914
+    },
+    "s-22ca1f5d91": {
+      "school": "南臺科技大學",
+      "count": 912
+    },
+    "s-93bf421415": {
+      "school": "朝陽科技大學",
+      "count": 899
+    },
+    "s-c418cb278d": {
+      "school": "中國醫藥大學",
+      "count": 886
+    },
+    "s-0eb729fa0f": {
+      "school": "中山醫學大學",
+      "count": 834
+    },
+    "s-b18379e753": {
+      "school": "國立臺北藝術大學",
+      "count": 829
+    },
+    "s-35dd3c50a5": {
+      "school": "靜宜大學",
+      "count": 813
+    },
+    "s-08f8be712a": {
+      "school": "義守大學",
+      "count": 806
+    },
+    "s-57ababd71b": {
+      "school": "國立臺東大學",
+      "count": 803
+    },
+    "s-ffd8b5e85c": {
+      "school": "國立臺灣藝術大學",
+      "count": 801
+    },
+    "s-38652a1534": {
+      "school": "明新科技大學",
+      "count": 793
+    },
+    "s-25802ded4b": {
+      "school": "國防大學",
+      "count": 773
+    },
+    "s-c55c532bc5": {
+      "school": "國立宜蘭大學",
+      "count": 716
+    },
+    "s-549ff10452": {
+      "school": "國立臺中科技大學",
+      "count": 711
+    },
+    "s-82a1ef07f5": {
+      "school": "明志科技大學",
+      "count": 711
+    },
+    "s-a7082ffc36": {
+      "school": "大葉大學",
+      "count": 701
+    },
+    "s-75f2754a8d": {
+      "school": "國立臺北護理健康大學",
+      "count": 673
+    },
+    "s-35b3ac062c": {
+      "school": "正修科技大學",
+      "count": 624
+    },
+    "s-01523b4695": {
+      "school": "國立臺北商業大學",
+      "count": 622
+    },
+    "s-e009c7b716": {
+      "school": "佛光大學",
+      "count": 621
+    },
+    "s-1f87f5ad1e": {
+      "school": "開南大學",
+      "count": 602
+    },
+    "s-c8bdeaed5a": {
+      "school": "樹德科技大學",
+      "count": 563
+    },
+    "s-c18c9d00f4": {
+      "school": "國立體育大學",
+      "count": 559
+    },
+    "s-0543b030e2": {
+      "school": "國立聯合大學",
+      "count": 543
+    },
+    "s-15628ef9f9": {
+      "school": "崑山科技大學",
+      "count": 506
+    },
+    "s-1dd359ecc9": {
+      "school": "中華大學",
+      "count": 464
+    },
+    "s-1fc7611ca8": {
+      "school": "嶺東科技大學",
+      "count": 454
+    },
+    "s-af47a576b9": {
+      "school": "國立臺南藝術大學",
+      "count": 420
+    },
+    "s-0b4adb49ad": {
+      "school": "嘉南藥理大學",
+      "count": 389
+    },
+    "s-ec08f419e2": {
+      "school": "實踐大學",
+      "count": 388
+    },
+    "s-8f420be4b8": {
+      "school": "龍華科技大學",
+      "count": 384
+    },
+    "s-353934a4ba": {
+      "school": "健行科技大學",
+      "count": 382
+    },
+    "s-dda18f0576": {
+      "school": "國防醫學院",
+      "count": 376
+    },
+    "s-ac1fcd8ccc": {
+      "school": "華梵大學",
+      "count": 368
+    },
+    "s-16fed2ddac": {
+      "school": "中臺科技大學",
+      "count": 365
+    },
+    "s-93ab6d3e38": {
+      "school": "慈濟大學",
+      "count": 362
+    },
+    "s-06b5973651": {
+      "school": "長榮大學",
+      "count": 355
+    },
+    "s-88bf0d8f01": {
+      "school": "大同大學",
+      "count": 345
+    },
+    "s-7cd0aa6165": {
+      "school": "萬能科技大學",
+      "count": 338
+    },
+    "s-4078835a91": {
+      "school": "中央警察大學",
+      "count": 336
+    },
+    "s-9762253172": {
+      "school": "國立金門大學",
+      "count": 310
+    },
+    "s-f1134f8f74": {
+      "school": "中華科技大學",
+      "count": 304
+    },
+    "s-00a7efa797": {
+      "school": "美和科技大學",
+      "count": 286
+    },
+    "s-d1e348c36a": {
+      "school": "弘光科技大學",
+      "count": 274
+    },
+    "s-d2e4b01d18": {
+      "school": "中信金融管理學院",
+      "count": 271
+    },
+    "s-c653492bd3": {
+      "school": "育達科技大學",
+      "count": 265
+    },
+    "s-b9fa542f10": {
+      "school": "玄奘大學",
+      "count": 255
+    },
+    "s-6065fd49be": {
+      "school": "中信科技大學",
+      "count": 245
+    },
+    "s-770daa5f74": {
+      "school": "國立臺灣體育運動大學",
+      "count": 244
+    },
+    "s-6191fe92cd": {
+      "school": "大仁科技大學",
+      "count": 243
+    },
+    "s-ffb8a93286": {
+      "school": "元培醫事科技大學",
+      "count": 200
+    },
+    "s-402a696179": {
+      "school": "僑光科技大學",
+      "count": 191
+    },
+    "s-ea867583f0": {
+      "school": "中國科技大學",
+      "count": 188
+    },
+    "s-bd45babb0b": {
+      "school": "長庚科技大學",
+      "count": 188
+    },
+    "s-eb092de824": {
+      "school": "台南應用科技大學",
+      "count": 184
+    },
+    "s-8d4c140f30": {
+      "school": "國防醫學大學",
+      "count": 179
+    },
+    "s-81d849d23d": {
+      "school": "東南科技大學",
+      "count": 168
+    },
+    "s-72200765b7": {
+      "school": "國立高雄餐旅大學",
+      "count": 166
+    },
+    "s-f435568cde": {
+      "school": "輔英科技大學",
+      "count": 160
+    },
+    "s-d6da72f36b": {
+      "school": "吳鳳科技大學",
+      "count": 155
+    },
+    "s-c4fc0d32ac": {
+      "school": "修平科技大學",
+      "count": 150
+    },
+    "s-6f99cb5eca": {
+      "school": "法鼓文理學院",
+      "count": 149
+    },
+    "s-321a26c183": {
+      "school": "文藻外語大學",
+      "count": 142
+    },
+    "s-bd24c4a2c7": {
+      "school": "中華醫事科技大學",
+      "count": 125
+    },
+    "s-1110bd92fa": {
+      "school": "國立澎湖科技大學",
+      "count": 125
+    },
+    "s-f73b3a600e": {
+      "school": "醒吾科技大學",
+      "count": 123
+    },
+    "s-737a265154": {
+      "school": "台北海洋科技大學",
+      "count": 122
+    },
+    "s-b0726dae8d": {
+      "school": "南開科技大學",
+      "count": 118
+    },
+    "s-cf1b19d78b": {
+      "school": "真理大學",
+      "count": 118
+    },
+    "s-57e0d0655f": {
+      "school": "致理科技大學",
+      "count": 116
+    },
+    "s-813bcde711": {
+      "school": "德育學校財團法人德育護理健康學院",
+      "count": 115
+    },
+    "s-346b93abdc": {
+      "school": "聖約翰科技大學",
+      "count": 94
+    },
+    "s-aed362d1ee": {
+      "school": "明道大學",
+      "count": 93
+    },
+    "s-0e1b7e1221": {
+      "school": "建國科技大學",
+      "count": 92
+    },
+    "s-fc779de261": {
+      "school": "台灣神學研究學院",
+      "count": 85
+    },
+    "s-76d3781586": {
+      "school": "台鋼科技大學",
+      "count": 64
+    },
+    "s-b0acceb3bd": {
+      "school": "德明財經科技大學",
+      "count": 61
+    },
+    "s-1581948971": {
+      "school": "馬偕醫學院",
+      "count": 58
+    },
+    "s-3bf5f02276": {
+      "school": "臺北城市科技大學",
+      "count": 56
+    },
+    "s-b03a65068a": {
+      "school": "景文科技大學",
+      "count": 55
+    },
+    "s-17410d3539": {
+      "school": "大漢技術學院",
+      "count": 53
+    },
+    "s-3daec59996": {
+      "school": "遠東科技大學",
+      "count": 53
+    },
+    "s-db2b55c447": {
+      "school": "台灣基督長老教會南神神學院",
+      "count": 51
+    },
+    "s-a63349e181": {
+      "school": "亞東科技大學",
+      "count": 50
+    },
+    "s-c96bc056bd": {
+      "school": "環球科技大學",
+      "count": 50
+    },
+    "s-326ca3119e": {
+      "school": "基督教台灣浸會神學院",
+      "count": 43
+    },
+    "s-b23987d489": {
+      "school": "東方設計大學",
+      "count": 40
+    },
+    "s-55afacba84": {
+      "school": "宏國德霖科技大學",
+      "count": 39
+    },
+    "s-dca43a1749": {
+      "school": "馬偕醫學大學",
+      "count": 38
+    },
+    "s-5b3646d3b5": {
+      "school": "唯心聖教學院",
+      "count": 37
+    },
+    "s-a780120f3b": {
+      "school": "華夏科技大學",
+      "count": 35
+    },
+    "s-d1873e1f60": {
+      "school": "一貫道天皇學院",
+      "count": 34
+    },
+    "s-127e7d7ef0": {
+      "school": "中華福音神學研究學院",
+      "count": 32
+    },
+    "s-79777043c4": {
+      "school": "慈濟科技大學",
+      "count": 25
+    },
+    "s-58fe365ccf": {
+      "school": "高苑科技大學",
+      "count": 23
+    },
+    "s-0128db2824": {
+      "school": "崇右影藝科技大學",
+      "count": 20
+    },
+    "s-2289dc0442": {
+      "school": "一貫道崇德學院",
+      "count": 15
+    },
+    "s-f5d9b959a8": {
+      "school": "黎明技術學院",
+      "count": 13
+    },
+    "s-2c71bce62b": {
+      "school": "康寧大學",
+      "count": 2
+    }
+  },
+  "departments": [
+    {
+      "school_slug": "s-49e723ff7d",
+      "dept_slug": "d-ed64aaacf1",
+      "school": "國立陽明交通大學",
+      "department": "電子研究所",
+      "count": 646
+    },
+    {
+      "school_slug": "s-49e723ff7d",
+      "dept_slug": "d-24dc2532cc",
+      "school": "國立陽明交通大學",
+      "department": "資訊科學與工程研究所",
+      "count": 481
+    },
+    {
+      "school_slug": "s-49e723ff7d",
+      "dept_slug": "d-4846465946",
+      "school": "國立陽明交通大學",
+      "department": "機械工程學系",
+      "count": 341
+    },
+    {
+      "school_slug": "s-49e723ff7d",
+      "dept_slug": "d-1ac54f293c",
+      "school": "國立陽明交通大學",
+      "department": "電信工程研究所",
+      "count": 323
+    },
+    {
+      "school_slug": "s-49e723ff7d",
+      "dept_slug": "d-cd0895fc4b",
+      "school": "國立陽明交通大學",
+      "department": "光電工程學系",
+      "count": 308
+    },
+    {
+      "school_slug": "s-49e723ff7d",
+      "dept_slug": "d-f8f31a33c1",
+      "school": "國立陽明交通大學",
+      "department": "土木工程學系",
+      "count": 265
+    },
+    {
+      "school_slug": "s-49e723ff7d",
+      "dept_slug": "d-cd83a4147a",
+      "school": "國立陽明交通大學",
+      "department": "電機工程學系",
+      "count": 256
+    },
+    {
+      "school_slug": "s-49e723ff7d",
+      "dept_slug": "d-279f879d0d",
+      "school": "國立陽明交通大學",
+      "department": "電子物理學系",
+      "count": 243
+    },
+    {
+      "school_slug": "s-49e723ff7d",
+      "dept_slug": "d-30f961006f",
+      "school": "國立陽明交通大學",
+      "department": "材料科學與工程學系",
+      "count": 242
+    },
+    {
+      "school_slug": "s-49e723ff7d",
+      "dept_slug": "d-a24eec4cbc",
+      "school": "國立陽明交通大學",
+      "department": "應用化學系",
+      "count": 240
+    },
+    {
+      "school_slug": "s-49e723ff7d",
+      "dept_slug": "d-d2831e7b90",
+      "school": "國立陽明交通大學",
+      "department": "電控工程研究所",
+      "count": 202
+    },
+    {
+      "school_slug": "s-49e723ff7d",
+      "dept_slug": "d-ff139da387",
+      "school": "國立陽明交通大學",
+      "department": "工業工程與管理學系",
+      "count": 178
+    },
+    {
+      "school_slug": "s-49e723ff7d",
+      "dept_slug": "d-edaf87e71e",
+      "school": "國立陽明交通大學",
+      "department": "高階主管管理碩士學程",
+      "count": 171
+    },
+    {
+      "school_slug": "s-49e723ff7d",
+      "dept_slug": "d-df37d22a8e",
+      "school": "國立陽明交通大學",
+      "department": "國際半導體產業學院",
+      "count": 168
+    },
+    {
+      "school_slug": "s-49e723ff7d",
+      "dept_slug": "d-8f10e8336d",
+      "school": "國立陽明交通大學",
+      "department": "生物醫學工程學系",
+      "count": 151
+    },
+    {
+      "school_slug": "s-49e723ff7d",
+      "dept_slug": "d-2b6ae44a79",
+      "school": "國立陽明交通大學",
+      "department": "資訊管理與財務金融學系財務金融",
+      "count": 151
+    },
+    {
+      "school_slug": "s-49e723ff7d",
+      "dept_slug": "d-9d4da22d7f",
+      "school": "國立陽明交通大學",
+      "department": "經營管理研究所",
+      "count": 147
+    },
+    {
+      "school_slug": "s-0ae53f54ab",
+      "dept_slug": "d-e9ee17d911",
+      "school": "國立臺灣大學",
+      "department": "土木工程學系",
+      "count": 580
+    },
+    {
+      "school_slug": "s-0ae53f54ab",
+      "dept_slug": "d-706467f79a",
+      "school": "國立臺灣大學",
+      "department": "機械工程學系",
+      "count": 478
+    },
+    {
+      "school_slug": "s-0ae53f54ab",
+      "dept_slug": "d-4ab887f2ba",
+      "school": "國立臺灣大學",
+      "department": "資訊工程學系",
+      "count": 372
+    },
+    {
+      "school_slug": "s-0ae53f54ab",
+      "dept_slug": "d-d6c4982c95",
+      "school": "國立臺灣大學",
+      "department": "法律學系",
+      "count": 308
+    },
+    {
+      "school_slug": "s-0ae53f54ab",
+      "dept_slug": "d-1c3cbea0c3",
+      "school": "國立臺灣大學",
+      "department": "電信工程學研究所",
+      "count": 302
+    },
+    {
+      "school_slug": "s-0ae53f54ab",
+      "dept_slug": "d-941020b885",
+      "school": "國立臺灣大學",
+      "department": "電子工程學研究所",
+      "count": 296
+    },
+    {
+      "school_slug": "s-0ae53f54ab",
+      "dept_slug": "d-d242a449e8",
+      "school": "國立臺灣大學",
+      "department": "電機工程學系",
+      "count": 228
+    },
+    {
+      "school_slug": "s-0ae53f54ab",
+      "dept_slug": "d-7dd270ef15",
+      "school": "國立臺灣大學",
+      "department": "光電工程學研究所",
+      "count": 203
+    },
+    {
+      "school_slug": "s-0ae53f54ab",
+      "dept_slug": "d-2922605b67",
+      "school": "國立臺灣大學",
+      "department": "化學系",
+      "count": 203
+    },
+    {
+      "school_slug": "s-0ae53f54ab",
+      "dept_slug": "d-d965f5f80d",
+      "school": "國立臺灣大學",
+      "department": "工程科學及海洋工程學系",
+      "count": 198
+    },
+    {
+      "school_slug": "s-0ae53f54ab",
+      "dept_slug": "d-e914a45cc9",
+      "school": "國立臺灣大學",
+      "department": "企業管理碩士專班",
+      "count": 195
+    },
+    {
+      "school_slug": "s-0ae53f54ab",
+      "dept_slug": "d-eb77492ab5",
+      "school": "國立臺灣大學",
+      "department": "政治學系",
+      "count": 191
+    },
+    {
+      "school_slug": "s-0ae53f54ab",
+      "dept_slug": "d-362416ce05",
+      "school": "國立臺灣大學",
+      "department": "化學工程學系",
+      "count": 187
+    },
+    {
+      "school_slug": "s-0ae53f54ab",
+      "dept_slug": "d-ad99922e02",
+      "school": "國立臺灣大學",
+      "department": "物理學系",
+      "count": 185
+    },
+    {
+      "school_slug": "s-0ae53f54ab",
+      "dept_slug": "d-4a3a93ba04",
+      "school": "國立臺灣大學",
+      "department": "經濟學系",
+      "count": 184
+    },
+    {
+      "school_slug": "s-0ae53f54ab",
+      "dept_slug": "d-2562a6fbad",
+      "school": "國立臺灣大學",
+      "department": "農業經濟學系",
+      "count": 184
+    },
+    {
+      "school_slug": "s-0ae53f54ab",
+      "dept_slug": "d-638f7bcd61",
+      "school": "國立臺灣大學",
+      "department": "財務金融學系",
+      "count": 180
+    },
+    {
+      "school_slug": "s-0ae53f54ab",
+      "dept_slug": "d-06ff4be84b",
+      "school": "國立臺灣大學",
+      "department": "國際企業學系",
+      "count": 174
+    },
+    {
+      "school_slug": "s-0ae53f54ab",
+      "dept_slug": "d-78b6183336",
+      "school": "國立臺灣大學",
+      "department": "商學研究所",
+      "count": 167
+    },
+    {
+      "school_slug": "s-0ae53f54ab",
+      "dept_slug": "d-ae7e4d640e",
+      "school": "國立臺灣大學",
+      "department": "資訊管理學系",
+      "count": 153
+    },
+    {
+      "school_slug": "s-3e8543a46f",
+      "dept_slug": "d-dbf5ba0995",
+      "school": "國立成功大學",
+      "department": "電機工程學系",
+      "count": 933
+    },
+    {
+      "school_slug": "s-3e8543a46f",
+      "dept_slug": "d-2ac661bd8d",
+      "school": "國立成功大學",
+      "department": "機械工程學系",
+      "count": 572
+    },
+    {
+      "school_slug": "s-3e8543a46f",
+      "dept_slug": "d-2a6294bab8",
+      "school": "國立成功大學",
+      "department": "資訊工程學系",
+      "count": 480
+    },
+    {
+      "school_slug": "s-3e8543a46f",
+      "dept_slug": "d-59e29bedef",
+      "school": "國立成功大學",
+      "department": "化學工程學系",
+      "count": 401
+    },
+    {
+      "school_slug": "s-3e8543a46f",
+      "dept_slug": "d-7f9fb0797f",
+      "school": "國立成功大學",
+      "department": "土木工程學系",
+      "count": 390
+    },
+    {
+      "school_slug": "s-3e8543a46f",
+      "dept_slug": "d-c25f1e65f8",
+      "school": "國立成功大學",
+      "department": "工程科學系",
+      "count": 383
+    },
+    {
+      "school_slug": "s-3e8543a46f",
+      "dept_slug": "d-14b6adb321",
+      "school": "國立成功大學",
+      "department": "材料科學及工程學系",
+      "count": 380
+    },
+    {
+      "school_slug": "s-3e8543a46f",
+      "dept_slug": "d-ca65358297",
+      "school": "國立成功大學",
+      "department": "航空太空工程學系",
+      "count": 276
+    },
+    {
+      "school_slug": "s-3e8543a46f",
+      "dept_slug": "d-d0fc9b65af",
+      "school": "國立成功大學",
+      "department": "高階管理碩士在職專班(EMBA)",
+      "count": 240
+    },
+    {
+      "school_slug": "s-3e8543a46f",
+      "dept_slug": "d-fc10e78d8f",
+      "school": "國立成功大學",
+      "department": "企業管理學系",
+      "count": 212
+    },
+    {
+      "school_slug": "s-3e8543a46f",
+      "dept_slug": "d-65d2e65a9b",
+      "school": "國立成功大學",
+      "department": "光電科學與工程學系",
+      "count": 209
+    },
+    {
+      "school_slug": "s-3e8543a46f",
+      "dept_slug": "d-80a9312307",
+      "school": "國立成功大學",
+      "department": "建築學系",
+      "count": 209
+    },
+    {
+      "school_slug": "s-3e8543a46f",
+      "dept_slug": "d-8a7a5a4b6a",
+      "school": "國立成功大學",
+      "department": "工業與資訊管理學系",
+      "count": 195
+    },
+    {
+      "school_slug": "s-3e8543a46f",
+      "dept_slug": "d-59b41f37e7",
+      "school": "國立成功大學",
+      "department": "化學系",
+      "count": 186
+    },
+    {
+      "school_slug": "s-3e8543a46f",
+      "dept_slug": "d-a662270ea7",
+      "school": "國立成功大學",
+      "department": "微電子工程研究所",
+      "count": 184
+    },
+    {
+      "school_slug": "s-3e8543a46f",
+      "dept_slug": "d-d797d756d9",
+      "school": "國立成功大學",
+      "department": "財務金融研究所",
+      "count": 166
+    },
+    {
+      "school_slug": "s-3e8543a46f",
+      "dept_slug": "d-8e8b6df8d8",
+      "school": "國立成功大學",
+      "department": "生物醫學工程學系",
+      "count": 161
+    },
+    {
+      "school_slug": "s-bcbb1baeb5",
+      "dept_slug": "d-8344449c1c",
+      "school": "國立清華大學",
+      "department": "資訊工程學系",
+      "count": 401
+    },
+    {
+      "school_slug": "s-bcbb1baeb5",
+      "dept_slug": "d-4c04ebc8fb",
+      "school": "國立清華大學",
+      "department": "電機工程學系",
+      "count": 367
+    },
+    {
+      "school_slug": "s-bcbb1baeb5",
+      "dept_slug": "d-f6d9a3a42c",
+      "school": "國立清華大學",
+      "department": "材料科學工程學系",
+      "count": 340
+    },
+    {
+      "school_slug": "s-bcbb1baeb5",
+      "dept_slug": "d-7d4a07570a",
+      "school": "國立清華大學",
+      "department": "動力機械工程學系",
+      "count": 324
+    },
+    {
+      "school_slug": "s-bcbb1baeb5",
+      "dept_slug": "d-65bbd58e31",
+      "school": "國立清華大學",
+      "department": "化學工程學系",
+      "count": 247
+    },
+    {
+      "school_slug": "s-bcbb1baeb5",
+      "dept_slug": "d-db0867f03f",
+      "school": "國立清華大學",
+      "department": "工程與系統科學系",
+      "count": 221
+    },
+    {
+      "school_slug": "s-bcbb1baeb5",
+      "dept_slug": "d-bf7ee8e9f8",
+      "school": "國立清華大學",
+      "department": "電子工程研究所",
+      "count": 218
+    },
+    {
+      "school_slug": "s-bcbb1baeb5",
+      "dept_slug": "d-9617c63a2d",
+      "school": "國立清華大學",
+      "department": "化學系",
+      "count": 151
+    },
+    {
+      "school_slug": "s-bcbb1baeb5",
+      "dept_slug": "d-3f1c689e8e",
+      "school": "國立清華大學",
+      "department": "經營管理碩士在職專班",
+      "count": 151
+    },
+    {
+      "school_slug": "s-d5682a8e7a",
+      "dept_slug": "d-f185480a2a",
+      "school": "國立中興大學",
+      "department": "電機工程學系所",
+      "count": 491
+    },
+    {
+      "school_slug": "s-d5682a8e7a",
+      "dept_slug": "d-b9b2b54634",
+      "school": "國立中興大學",
+      "department": "高階經理人碩士在職專班",
+      "count": 411
+    },
+    {
+      "school_slug": "s-d5682a8e7a",
+      "dept_slug": "d-8df4f1bc13",
+      "school": "國立中興大學",
+      "department": "機械工程學系所",
+      "count": 337
+    },
+    {
+      "school_slug": "s-d5682a8e7a",
+      "dept_slug": "d-145db572bd",
+      "school": "國立中興大學",
+      "department": "資訊工程學系所",
+      "count": 286
+    },
+    {
+      "school_slug": "s-d5682a8e7a",
+      "dept_slug": "d-11b439f50a",
+      "school": "國立中興大學",
+      "department": "材料科學與工程學系所",
+      "count": 270
+    },
+    {
+      "school_slug": "s-d5682a8e7a",
+      "dept_slug": "d-6bf70a86f2",
+      "school": "國立中興大學",
+      "department": "化學工程學系所",
+      "count": 263
+    },
+    {
+      "school_slug": "s-d5682a8e7a",
+      "dept_slug": "d-6cfb72737a",
+      "school": "國立中興大學",
+      "department": "資訊管理學系所",
+      "count": 238
+    },
+    {
+      "school_slug": "s-d5682a8e7a",
+      "dept_slug": "d-035f769d52",
+      "school": "國立中興大學",
+      "department": "土木工程學系所",
+      "count": 221
+    },
+    {
+      "school_slug": "s-d5682a8e7a",
+      "dept_slug": "d-f555590b6d",
+      "school": "國立中興大學",
+      "department": "化學系所",
+      "count": 218
+    },
+    {
+      "school_slug": "s-d5682a8e7a",
+      "dept_slug": "d-399ff26952",
+      "school": "國立中興大學",
+      "department": "環境工程學系所",
+      "count": 205
+    },
+    {
+      "school_slug": "s-d5682a8e7a",
+      "dept_slug": "d-6cf85c1f2e",
+      "school": "國立中興大學",
+      "department": "食品暨應用生物科技學系所",
+      "count": 167
+    },
+    {
+      "school_slug": "s-8913280648",
+      "dept_slug": "d-328c17fb31",
+      "school": "國立臺灣科技大學",
+      "department": "電子工程系",
+      "count": 711
+    },
+    {
+      "school_slug": "s-8913280648",
+      "dept_slug": "d-aeb00bc167",
+      "school": "國立臺灣科技大學",
+      "department": "電機工程系",
+      "count": 659
+    },
+    {
+      "school_slug": "s-8913280648",
+      "dept_slug": "d-7cd675b980",
+      "school": "國立臺灣科技大學",
+      "department": "機械工程系",
+      "count": 655
+    },
+    {
+      "school_slug": "s-8913280648",
+      "dept_slug": "d-08242bb0e9",
+      "school": "國立臺灣科技大學",
+      "department": "化學工程系",
+      "count": 426
+    },
+    {
+      "school_slug": "s-8913280648",
+      "dept_slug": "d-87eed9957e",
+      "school": "國立臺灣科技大學",
+      "department": "資訊工程系",
+      "count": 408
+    },
+    {
+      "school_slug": "s-8913280648",
+      "dept_slug": "d-e25fb2ed7b",
+      "school": "國立臺灣科技大學",
+      "department": "營建工程系",
+      "count": 382
+    },
+    {
+      "school_slug": "s-8913280648",
+      "dept_slug": "d-07f1bd39f2",
+      "school": "國立臺灣科技大學",
+      "department": "材料科學與工程系",
+      "count": 364
+    },
+    {
+      "school_slug": "s-8913280648",
+      "dept_slug": "d-ebaff0f3fb",
+      "school": "國立臺灣科技大學",
+      "department": "工業管理系",
+      "count": 343
+    },
+    {
+      "school_slug": "s-8913280648",
+      "dept_slug": "d-735041e55d",
+      "school": "國立臺灣科技大學",
+      "department": "資訊管理系",
+      "count": 321
+    },
+    {
+      "school_slug": "s-8913280648",
+      "dept_slug": "d-f28c68d640",
+      "school": "國立臺灣科技大學",
+      "department": "企業管理系",
+      "count": 279
+    },
+    {
+      "school_slug": "s-8913280648",
+      "dept_slug": "d-d94264760e",
+      "school": "國立臺灣科技大學",
+      "department": "建築系",
+      "count": 188
+    },
+    {
+      "school_slug": "s-8913280648",
+      "dept_slug": "d-0af788be7a",
+      "school": "國立臺灣科技大學",
+      "department": "應用科技研究所",
+      "count": 173
+    },
+    {
+      "school_slug": "s-8913280648",
+      "dept_slug": "d-7b2b4dc65c",
+      "school": "國立臺灣科技大學",
+      "department": "管理研究所",
+      "count": 165
+    },
+    {
+      "school_slug": "s-8913280648",
+      "dept_slug": "d-ef54726d45",
+      "school": "國立臺灣科技大學",
+      "department": "設計系",
+      "count": 151
+    },
+    {
+      "school_slug": "s-3ab6d1b578",
+      "dept_slug": "d-921ebf6e3f",
+      "school": "國立臺北科技大學",
+      "department": "電機工程系",
+      "count": 527
+    },
+    {
+      "school_slug": "s-3ab6d1b578",
+      "dept_slug": "d-9ea3ec3b1c",
+      "school": "國立臺北科技大學",
+      "department": "電子工程系",
+      "count": 435
+    },
+    {
+      "school_slug": "s-3ab6d1b578",
+      "dept_slug": "d-621e4c5a4a",
+      "school": "國立臺北科技大學",
+      "department": "機械工程系機電整合碩士班",
+      "count": 315
+    },
+    {
+      "school_slug": "s-3ab6d1b578",
+      "dept_slug": "d-48613bbe34",
+      "school": "國立臺北科技大學",
+      "department": "化學工程與生物科技系化學工程碩士班",
+      "count": 303
+    },
+    {
+      "school_slug": "s-3ab6d1b578",
+      "dept_slug": "d-19e591b81f",
+      "school": "國立臺北科技大學",
+      "department": "土木工程系土木與防災碩士班",
+      "count": 275
+    },
+    {
+      "school_slug": "s-3ab6d1b578",
+      "dept_slug": "d-9953a933ab",
+      "school": "國立臺北科技大學",
+      "department": "資訊工程系",
+      "count": 246
+    },
+    {
+      "school_slug": "s-3ab6d1b578",
+      "dept_slug": "d-44c1803131",
+      "school": "國立臺北科技大學",
+      "department": "分子科學與工程系有機高分子碩士班",
+      "count": 239
+    },
+    {
+      "school_slug": "s-3ab6d1b578",
+      "dept_slug": "d-0db9ae8718",
+      "school": "國立臺北科技大學",
+      "department": "工業工程與管理系",
+      "count": 225
+    },
+    {
+      "school_slug": "s-3ab6d1b578",
+      "dept_slug": "d-9f5caec2ea",
+      "school": "國立臺北科技大學",
+      "department": "製造科技研究所",
+      "count": 224
+    },
+    {
+      "school_slug": "s-3ab6d1b578",
+      "dept_slug": "d-24ba9a803c",
+      "school": "國立臺北科技大學",
+      "department": "光電工程系",
+      "count": 219
+    },
+    {
+      "school_slug": "s-3ab6d1b578",
+      "dept_slug": "d-663c540472",
+      "school": "國立臺北科技大學",
+      "department": "經營管理系",
+      "count": 206
+    },
+    {
+      "school_slug": "s-3ab6d1b578",
+      "dept_slug": "d-dd5bcd87bc",
+      "school": "國立臺北科技大學",
+      "department": "能源與冷凍空調工程系",
+      "count": 203
+    },
+    {
+      "school_slug": "s-3ab6d1b578",
+      "dept_slug": "d-72a59df252",
+      "school": "國立臺北科技大學",
+      "department": "材料科學與工程研究所",
+      "count": 190
+    },
+    {
+      "school_slug": "s-3ab6d1b578",
+      "dept_slug": "d-19a0258210",
+      "school": "國立臺北科技大學",
+      "department": "管理學院資訊與財金管理EMBA專班",
+      "count": 162
+    },
+    {
+      "school_slug": "s-3ab6d1b578",
+      "dept_slug": "d-f3d36f0e5f",
+      "school": "國立臺北科技大學",
+      "department": "自動化科技研究所",
+      "count": 156
+    },
+    {
+      "school_slug": "s-4ff7672c96",
+      "dept_slug": "d-d0b6f0d6ff",
+      "school": "國立臺灣師範大學",
+      "department": "化學系",
+      "count": 244
+    },
+    {
+      "school_slug": "s-4ff7672c96",
+      "dept_slug": "d-d4131ea761",
+      "school": "國立臺灣師範大學",
+      "department": "體育與運動科學系",
+      "count": 195
+    },
+    {
+      "school_slug": "s-4ff7672c96",
+      "dept_slug": "d-236996a2e1",
+      "school": "國立臺灣師範大學",
+      "department": "華語文教學系",
+      "count": 180
+    },
+    {
+      "school_slug": "s-4ff7672c96",
+      "dept_slug": "d-9a34f9f80b",
+      "school": "國立臺灣師範大學",
+      "department": "資訊工程學系",
+      "count": 179
+    },
+    {
+      "school_slug": "s-4ff7672c96",
+      "dept_slug": "d-a514ad4058",
+      "school": "國立臺灣師範大學",
+      "department": "電機工程學系",
+      "count": 171
+    },
+    {
+      "school_slug": "s-4ff7672c96",
+      "dept_slug": "d-8d09692c1d",
+      "school": "國立臺灣師範大學",
+      "department": "高階經理人企業管理碩士在職專班(EMBA)",
+      "count": 151
+    },
+    {
+      "school_slug": "s-4839488f8f",
+      "dept_slug": "d-54db4b8acb",
+      "school": "國立中央大學",
+      "department": "資訊工程學系",
+      "count": 448
+    },
+    {
+      "school_slug": "s-4839488f8f",
+      "dept_slug": "d-915a57d6a1",
+      "school": "國立中央大學",
+      "department": "機械工程學系",
+      "count": 416
+    },
+    {
+      "school_slug": "s-4839488f8f",
+      "dept_slug": "d-39598f145a",
+      "school": "國立中央大學",
+      "department": "電機工程學系",
+      "count": 415
+    },
+    {
+      "school_slug": "s-4839488f8f",
+      "dept_slug": "d-6117158100",
+      "school": "國立中央大學",
+      "department": "土木工程學系",
+      "count": 269
+    },
+    {
+      "school_slug": "s-4839488f8f",
+      "dept_slug": "d-e953b01b5e",
+      "school": "國立中央大學",
+      "department": "光電科學與工程學系",
+      "count": 258
+    },
+    {
+      "school_slug": "s-4839488f8f",
+      "dept_slug": "d-00b200ba72",
+      "school": "國立中央大學",
+      "department": "化學工程與材料工程學系",
+      "count": 227
+    },
+    {
+      "school_slug": "s-4839488f8f",
+      "dept_slug": "d-dac021d13d",
+      "school": "國立中央大學",
+      "department": "高階主管企管碩士班",
+      "count": 217
+    },
+    {
+      "school_slug": "s-4839488f8f",
+      "dept_slug": "d-3156b7605c",
+      "school": "國立中央大學",
+      "department": "資訊管理學系",
+      "count": 207
+    },
+    {
+      "school_slug": "s-4839488f8f",
+      "dept_slug": "d-3fdbe18855",
+      "school": "國立中央大學",
+      "department": "化學學系",
+      "count": 195
+    },
+    {
+      "school_slug": "s-4839488f8f",
+      "dept_slug": "d-91f33d96cd",
+      "school": "國立中央大學",
+      "department": "通訊工程學系",
+      "count": 185
+    },
+    {
+      "school_slug": "s-4839488f8f",
+      "dept_slug": "d-0aa3bae4c1",
+      "school": "國立中央大學",
+      "department": "企業管理學系",
+      "count": 183
+    },
+    {
+      "school_slug": "s-cfc3a11013",
+      "dept_slug": "d-1e5f3d4c32",
+      "school": "國立政治大學",
+      "department": "經營管理碩士學程(EMBA)",
+      "count": 676
+    },
+    {
+      "school_slug": "s-cfc3a11013",
+      "dept_slug": "d-cf00574fdd",
+      "school": "國立政治大學",
+      "department": "行政管理碩士學程",
+      "count": 296
+    },
+    {
+      "school_slug": "s-cfc3a11013",
+      "dept_slug": "d-553e35bb44",
+      "school": "國立政治大學",
+      "department": "企業管理研究所(MBA學位學程)",
+      "count": 280
+    },
+    {
+      "school_slug": "s-cfc3a11013",
+      "dept_slug": "d-bcbd63afdf",
+      "school": "國立政治大學",
+      "department": "國際金融碩士學位學程",
+      "count": 229
+    },
+    {
+      "school_slug": "s-cfc3a11013",
+      "dept_slug": "d-f5b473ee18",
+      "school": "國立政治大學",
+      "department": "傳播學院傳播碩士學位學程",
+      "count": 191
+    },
+    {
+      "school_slug": "s-cfc3a11013",
+      "dept_slug": "d-ad7b8d850e",
+      "school": "國立政治大學",
+      "department": "會計學系",
+      "count": 165
+    },
+    {
+      "school_slug": "s-cfc3a11013",
+      "dept_slug": "d-a53b088234",
+      "school": "國立政治大學",
+      "department": "科技管理與智慧財產研究所",
+      "count": 161
+    },
+    {
+      "school_slug": "s-cfc3a11013",
+      "dept_slug": "d-9123e13c9b",
+      "school": "國立政治大學",
+      "department": "資訊科學系",
+      "count": 158
+    },
+    {
+      "school_slug": "s-cfc3a11013",
+      "dept_slug": "d-d2d3648e2b",
+      "school": "國立政治大學",
+      "department": "國際經營管理英語碩士學位學程(IMBA)",
+      "count": 152
+    },
+    {
+      "school_slug": "s-5511317f1d",
+      "dept_slug": "d-7699862bb4",
+      "school": "國立高雄科技大學",
+      "department": "電子工程系",
+      "count": 400
+    },
+    {
+      "school_slug": "s-5511317f1d",
+      "dept_slug": "d-74e089d656",
+      "school": "國立高雄科技大學",
+      "department": "電機工程系",
+      "count": 305
+    },
+    {
+      "school_slug": "s-5511317f1d",
+      "dept_slug": "d-bf5192ddc6",
+      "school": "國立高雄科技大學",
+      "department": "工業工程與管理系",
+      "count": 260
+    },
+    {
+      "school_slug": "s-5511317f1d",
+      "dept_slug": "d-10c255605c",
+      "school": "國立高雄科技大學",
+      "department": "機械工程系",
+      "count": 242
+    },
+    {
+      "school_slug": "s-5511317f1d",
+      "dept_slug": "d-2b1803100d",
+      "school": "國立高雄科技大學",
+      "department": "模具工程系",
+      "count": 215
+    },
+    {
+      "school_slug": "s-5511317f1d",
+      "dept_slug": "d-ab9ea34ef1",
+      "school": "國立高雄科技大學",
+      "department": "環境與安全衛生工程系",
+      "count": 205
+    },
+    {
+      "school_slug": "s-5511317f1d",
+      "dept_slug": "d-c9b1b07fbc",
+      "school": "國立高雄科技大學",
+      "department": "土木工程系",
+      "count": 202
+    },
+    {
+      "school_slug": "s-5511317f1d",
+      "dept_slug": "d-a950df6776",
+      "school": "國立高雄科技大學",
+      "department": "化學工程與材料工程系",
+      "count": 193
+    },
+    {
+      "school_slug": "s-5511317f1d",
+      "dept_slug": "d-3ca96d72b1",
+      "school": "國立高雄科技大學",
+      "department": "資訊管理系",
+      "count": 172
+    },
+    {
+      "school_slug": "s-5511317f1d",
+      "dept_slug": "d-6e2d8aebd1",
+      "school": "國立高雄科技大學",
+      "department": "智慧商務系",
+      "count": 169
+    },
+    {
+      "school_slug": "s-5511317f1d",
+      "dept_slug": "d-134571cce6",
+      "school": "國立高雄科技大學",
+      "department": "金融系",
+      "count": 165
+    },
+    {
+      "school_slug": "s-469ca9522e",
+      "dept_slug": "d-370a3a36ba",
+      "school": "國立中山大學",
+      "department": "電機工程學系研究所",
+      "count": 468
+    },
+    {
+      "school_slug": "s-469ca9522e",
+      "dept_slug": "d-31a61dac83",
+      "school": "國立中山大學",
+      "department": "管理學院高階經營碩士學程在職專班",
+      "count": 321
+    },
+    {
+      "school_slug": "s-469ca9522e",
+      "dept_slug": "d-6ffd37cc7b",
+      "school": "國立中山大學",
+      "department": "資訊工程學系研究所",
+      "count": 297
+    },
+    {
+      "school_slug": "s-469ca9522e",
+      "dept_slug": "d-f5e4074722",
+      "school": "國立中山大學",
+      "department": "人力資源管理研究所",
+      "count": 253
+    },
+    {
+      "school_slug": "s-469ca9522e",
+      "dept_slug": "d-48d647b864",
+      "school": "國立中山大學",
+      "department": "機械與機電工程學系研究所",
+      "count": 252
+    },
+    {
+      "school_slug": "s-469ca9522e",
+      "dept_slug": "d-d97e3ec695",
+      "school": "國立中山大學",
+      "department": "企業管理學系研究所",
+      "count": 251
+    },
+    {
+      "school_slug": "s-469ca9522e",
+      "dept_slug": "d-c6ffdc7e76",
+      "school": "國立中山大學",
+      "department": "資訊管理學系研究所",
+      "count": 203
+    },
+    {
+      "school_slug": "s-469ca9522e",
+      "dept_slug": "d-71bf883f74",
+      "school": "國立中山大學",
+      "department": "財務管理學系研究所",
+      "count": 197
+    },
+    {
+      "school_slug": "s-469ca9522e",
+      "dept_slug": "d-f3b948edf8",
+      "school": "國立中山大學",
+      "department": "化學系研究所",
+      "count": 195
+    },
+    {
+      "school_slug": "s-469ca9522e",
+      "dept_slug": "d-7e20749e42",
+      "school": "國立中山大學",
+      "department": "光電工程學系研究所",
+      "count": 183
+    },
+    {
+      "school_slug": "s-469ca9522e",
+      "dept_slug": "d-1dc5f8dc0b",
+      "school": "國立中山大學",
+      "department": "材料與光電科學學系研究所",
+      "count": 175
+    },
+    {
+      "school_slug": "s-303332e232",
+      "dept_slug": "d-a05695044e",
+      "school": "國立中正大學",
+      "department": "資訊工程研究所",
+      "count": 366
+    },
+    {
+      "school_slug": "s-303332e232",
+      "dept_slug": "d-881fba6526",
+      "school": "國立中正大學",
+      "department": "電機工程研究所",
+      "count": 306
+    },
+    {
+      "school_slug": "s-303332e232",
+      "dept_slug": "d-ca341eb41e",
+      "school": "國立中正大學",
+      "department": "機械工程系研究所",
+      "count": 242
+    },
+    {
+      "school_slug": "s-303332e232",
+      "dept_slug": "d-aa0ddc62a9",
+      "school": "國立中正大學",
+      "department": "通訊工程研究所",
+      "count": 156
+    },
+    {
+      "school_slug": "s-610fc0eaeb",
+      "dept_slug": "d-0ba3a7575b",
+      "school": "逢甲大學",
+      "department": "經營管理碩士在職學位學程",
+      "count": 452
+    },
+    {
+      "school_slug": "s-610fc0eaeb",
+      "dept_slug": "d-25cf54b563",
+      "school": "逢甲大學",
+      "department": "資訊工程學系",
+      "count": 161
+    },
+    {
+      "school_slug": "s-406734a9c8",
+      "dept_slug": "d-d1abf6191e",
+      "school": "國立雲林科技大學",
+      "department": "資訊管理系",
+      "count": 282
+    },
+    {
+      "school_slug": "s-406734a9c8",
+      "dept_slug": "d-2609cd633c",
+      "school": "國立雲林科技大學",
+      "department": "電機工程系",
+      "count": 269
+    },
+    {
+      "school_slug": "s-406734a9c8",
+      "dept_slug": "d-7951b38119",
+      "school": "國立雲林科技大學",
+      "department": "電子工程系",
+      "count": 253
+    },
+    {
+      "school_slug": "s-406734a9c8",
+      "dept_slug": "d-6cda52bda6",
+      "school": "國立雲林科技大學",
+      "department": "工業工程與管理系",
+      "count": 251
+    },
+    {
+      "school_slug": "s-406734a9c8",
+      "dept_slug": "d-b8e056223c",
+      "school": "國立雲林科技大學",
+      "department": "企業管理系",
+      "count": 242
+    },
+    {
+      "school_slug": "s-406734a9c8",
+      "dept_slug": "d-c4304597ab",
+      "school": "國立雲林科技大學",
+      "department": "資訊工程系",
+      "count": 198
+    },
+    {
+      "school_slug": "s-406734a9c8",
+      "dept_slug": "d-4e15b52b36",
+      "school": "國立雲林科技大學",
+      "department": "機械工程系",
+      "count": 193
+    },
+    {
+      "school_slug": "s-406734a9c8",
+      "dept_slug": "d-cf14c5dd48",
+      "school": "國立雲林科技大學",
+      "department": "財務金融系",
+      "count": 163
+    },
+    {
+      "school_slug": "s-406734a9c8",
+      "dept_slug": "d-b2a3649568",
+      "school": "國立雲林科技大學",
+      "department": "化學工程與材料工程系",
+      "count": 162
+    },
+    {
+      "school_slug": "s-e960e54d99",
+      "dept_slug": "d-a3b16e92ab",
+      "school": "國立彰化師範大學",
+      "department": "會計學系企業高階管理碩士在職專班",
+      "count": 151
+    },
+    {
+      "school_slug": "s-e960e54d99",
+      "dept_slug": "d-5f5713df20",
+      "school": "國立彰化師範大學",
+      "department": "人力資源管理研究所",
+      "count": 149
+    },
+    {
+      "school_slug": "s-57f1972195",
+      "dept_slug": "d-861646daea",
+      "school": "中原大學",
+      "department": "企業管理學系",
+      "count": 344
+    },
+    {
+      "school_slug": "s-57f1972195",
+      "dept_slug": "d-9634ad91ac",
+      "school": "中原大學",
+      "department": "工業與系統工程學系",
+      "count": 203
+    },
+    {
+      "school_slug": "s-57f1972195",
+      "dept_slug": "d-0d1a220e6a",
+      "school": "中原大學",
+      "department": "電子工程學系",
+      "count": 197
+    },
+    {
+      "school_slug": "s-57f1972195",
+      "dept_slug": "d-0a7b6f5a7e",
+      "school": "中原大學",
+      "department": "電機工程學系",
+      "count": 170
+    },
+    {
+      "school_slug": "s-57f1972195",
+      "dept_slug": "d-0fefd2ba26",
+      "school": "中原大學",
+      "department": "機械工程學系",
+      "count": 169
+    },
+    {
+      "school_slug": "s-11fba101fe",
+      "dept_slug": "d-5d18193e45",
+      "school": "國立臺灣海洋大學",
+      "department": "電機工程學系",
+      "count": 317
+    },
+    {
+      "school_slug": "s-11fba101fe",
+      "dept_slug": "d-ef4d3d15e1",
+      "school": "國立臺灣海洋大學",
+      "department": "航運管理學系",
+      "count": 309
+    },
+    {
+      "school_slug": "s-11fba101fe",
+      "dept_slug": "d-cd9cd06ec1",
+      "school": "國立臺灣海洋大學",
+      "department": "資訊工程學系",
+      "count": 195
+    },
+    {
+      "school_slug": "s-11fba101fe",
+      "dept_slug": "d-9468118d2d",
+      "school": "國立臺灣海洋大學",
+      "department": "食品科學系",
+      "count": 195
+    },
+    {
+      "school_slug": "s-d70ac4cafa",
+      "dept_slug": "d-e19d363b4b",
+      "school": "國立臺北大學",
+      "department": "企業管理學系",
+      "count": 312
+    },
+    {
+      "school_slug": "s-d70ac4cafa",
+      "dept_slug": "d-d99a9fb581",
+      "school": "國立臺北大學",
+      "department": "企業管理學系碩士在職專班",
+      "count": 233
+    },
+    {
+      "school_slug": "s-d70ac4cafa",
+      "dept_slug": "d-ef122b976a",
+      "school": "國立臺北大學",
+      "department": "法律學系一般生組",
+      "count": 173
+    },
+    {
+      "school_slug": "s-bf1013d34d",
+      "dept_slug": "d-d1514d4ad4",
+      "school": "東海大學",
+      "department": "高階經營管理碩士在職專班",
+      "count": 242
+    },
+    {
+      "school_slug": "s-a27f3f073f",
+      "dept_slug": "d-358bf432b6",
+      "school": "東吳大學",
+      "department": "法律學系",
+      "count": 486
+    },
+    {
+      "school_slug": "s-a27f3f073f",
+      "dept_slug": "d-0de11b5642",
+      "school": "東吳大學",
+      "department": "企業管理學系",
+      "count": 225
+    },
+    {
+      "school_slug": "s-a27f3f073f",
+      "dept_slug": "d-64bd86fee0",
+      "school": "東吳大學",
+      "department": "會計學系",
+      "count": 182
+    },
+    {
+      "school_slug": "s-2d24f4934c",
+      "dept_slug": "d-c279fbd72b",
+      "school": "長庚大學",
+      "department": "電機工程學系",
+      "count": 152
+    },
+    {
+      "school_slug": "s-795c7ed099",
+      "dept_slug": "d-b8e7b854c0",
+      "school": "元智大學",
+      "department": "工業工程與管理學系",
+      "count": 174
+    },
+    {
+      "school_slug": "s-795c7ed099",
+      "dept_slug": "d-e9afbd7d6e",
+      "school": "元智大學",
+      "department": "管理碩士在職專班",
+      "count": 169
+    },
+    {
+      "school_slug": "s-795c7ed099",
+      "dept_slug": "d-58f4968b88",
+      "school": "元智大學",
+      "department": "資訊工程學系",
+      "count": 147
+    },
+    {
+      "school_slug": "s-852ad859c7",
+      "dept_slug": "d-7d14d661c6",
+      "school": "銘傳大學",
+      "department": "教育研究所碩士在職專班",
+      "count": 185
+    },
+    {
+      "school_slug": "s-752690f33f",
+      "dept_slug": "d-faba91a862",
+      "school": "國立嘉義大學",
+      "department": "管理學院碩士在職專班",
+      "count": 193
+    },
+    {
+      "school_slug": "s-94d3f9f3f2",
+      "dept_slug": "d-4940928d26",
+      "school": "國立勤益科技大學",
+      "department": "工業工程與管理系",
+      "count": 161
+    },
+    {
+      "school_slug": "s-94d3f9f3f2",
+      "dept_slug": "d-d2e768b287",
+      "school": "國立勤益科技大學",
+      "department": "機械工程系",
+      "count": 147
+    },
+    {
+      "school_slug": "s-43be5f72b6",
+      "dept_slug": "d-891b6af91a",
+      "school": "亞洲大學",
+      "department": "經營管理學系碩士在職專班",
+      "count": 154
+    },
+    {
+      "school_slug": "s-4ee82314e6",
+      "dept_slug": "d-505297d96f",
+      "school": "世新大學",
+      "department": "資訊管理學研究所(含碩專班)",
+      "count": 161
+    },
+    {
+      "school_slug": "s-38652a1534",
+      "dept_slug": "d-067898b0a3",
+      "school": "明新科技大學",
+      "department": "企業管理系管理碩士班",
+      "count": 381
+    },
+    {
+      "school_slug": "s-a7082ffc36",
+      "dept_slug": "d-a9cfa5a899",
+      "school": "大葉大學",
+      "department": "管理學院碩士在職專班",
+      "count": 155
+    },
+    {
+      "school_slug": "s-75f2754a8d",
+      "dept_slug": "d-3485e983c2",
+      "school": "國立臺北護理健康大學",
+      "department": "護理研究所",
+      "count": 218
+    },
+    {
+      "school_slug": "s-35b3ac062c",
+      "dept_slug": "d-93cc0da080",
+      "school": "正修科技大學",
+      "department": "經營管理研究所",
+      "count": 181
+    },
+    {
+      "school_slug": "s-01523b4695",
+      "dept_slug": "d-a56d6c6810",
+      "school": "國立臺北商業大學",
+      "department": "企業管理系（所）",
+      "count": 191
+    },
+    {
+      "school_slug": "s-e009c7b716",
+      "dept_slug": "d-cfc8a683fe",
+      "school": "佛光大學",
+      "department": "管理學系",
+      "count": 160
+    }
+  ],
+  "generated_at": "2026-12-24T02:38:22+08:00",
+  "base_url": "https://thesis.tmfdesk.com/schools",
+  "academic_years": [
+    112,
+    113,
+    114
+  ],
+  "total_records": 176343,
+  "index_pages": 1,
+  "school_pages": 143,
+  "department_pages": 200,
+  "sitemap_urls": 344,
+  "elapsed_seconds": 17.694
+}
