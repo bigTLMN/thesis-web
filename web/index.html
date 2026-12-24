@@ -73,25 +73,102 @@
     <link rel="stylesheet" href="/_member/member.css?v=1" />
     <script src="/_member/member.js?v=1" defer data-site="thesis"></script>
     <style>
+      *, *::before, *::after { box-sizing: border-box; }
+      html, body, #root { margin: 0; min-height: 100%; max-width: 100%; background: #fff; color: #0a0a0a; font-family: Inter, "Noto Sans TC", system-ui, sans-serif; overflow-x: hidden; }
+      html { font-size: 16px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+      button, input, select, textarea, label, .btn { font-family: Inter, "Noto Sans TC", system-ui, sans-serif; }
+      h1, h2, h3, p { margin: 0; }
+      h1 { font-size: 48px; font-weight: 600; line-height: 1.1; letter-spacing: -1px; }
+      h2 { font-size: 22px; font-weight: 600; line-height: 1.3; letter-spacing: -0.3px; }
+      h3 { font-size: 18px; font-weight: 600; line-height: 1.4; }
       #static-fallback { font-family: Inter, "Noto Sans TC", system-ui, sans-serif; color: #0a0a0a; background: #fff; }
-      #static-fallback .app-header { display: flex; align-items: center; min-height: 56px; padding: 0 24px; border-bottom: 1px solid #e5e5e5; }
-      #static-fallback .brand-home { color: inherit; text-decoration: none; font-weight: 600; }
-      #static-fallback .landing { padding: 56px 24px 72px; display: flex; justify-content: center; }
+      #static-fallback .app-shell { min-height: 100vh; max-width: 100%; overflow-x: hidden; background: #fff; }
+      #static-fallback .app-header { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 56px; padding: 0 24px; background: #fff; border-bottom: 1px solid #e5e5e5; }
+      #static-fallback .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+      #static-fallback .brand-home { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
+      #static-fallback .brand-mark { width: 22px; height: 22px; border-radius: 9999px; background: #00d4a4; box-shadow: inset 0 0 0 5px #fff, 0 0 0 1px #00d4a4; flex: 0 0 auto; }
+      #static-fallback .brand-name { font-size: 15px; font-weight: 600; letter-spacing: -0.02em; color: #0a0a0a; white-space: nowrap; }
+      #static-fallback .nav-toggle { display: none; min-height: 36px; padding: 6px 12px; border: 1px solid #e5e5e5; border-radius: 9999px; background: #fff; cursor: pointer; }
+      #static-fallback .site-nav { display: flex; align-items: center; gap: 14px; flex: 1 1 auto; min-width: 0; }
+      #static-fallback .site-nav a { color: #3a3a3c; text-decoration: none; font-size: 14px; white-space: nowrap; }
+      #static-fallback .header-end { display: flex; align-items: center; justify-content: flex-end; gap: 12px; min-width: 0; flex: 0 1 auto; margin-left: auto; }
+      #static-fallback .header-status { display: flex; align-items: center; gap: 8px; min-width: 0; color: #5a5a5c; font-size: 13px; font-weight: 400; line-height: 1.4; }
+      #static-fallback .status-dot { width: 7px; height: 7px; border-radius: 9999px; background: #a8a8aa; flex: 0 0 auto; }
+      #static-fallback .header-status-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      #static-fallback [data-tmf-member-slot] { display: inline-flex; align-items: center; justify-content: flex-end; flex: 0 0 auto; min-width: 0; max-width: 100%; }
+      #static-fallback .landing { min-height: calc(100vh - 56px); display: flex; justify-content: center; max-width: 100%; overflow-x: hidden; padding: 56px 24px 72px; background: radial-gradient(900px 420px at 50% -120px, rgba(135, 168, 200, 0.16), transparent 70%), radial-gradient(700px 360px at 80% 0%, rgba(245, 233, 216, 0.55), transparent 62%), #fff; }
       #static-fallback .landing-inner { width: min(960px, 100%); display: flex; flex-direction: column; align-items: center; text-align: center; }
-      #static-fallback .hero-kicker { margin-bottom: 16px; color: #5a5a5c; font-size: 12px; font-weight: 600; }
-      #static-fallback .hero-title { margin: 0 0 12px; font-size: 48px; line-height: 1.1; }
-      #static-fallback .hero-lead { max-width: 540px; margin: 0 0 20px; color: #3a3a3c; font-size: 18px; line-height: 1.5; }
-      #static-fallback .upload-card { width: 100%; text-align: left; border: 1px solid #e5e5e5; border-radius: 12px; padding: 24px; }
-      #static-fallback .file-retention-note, #static-fallback .landing-block-lead { color: #3a3a3c; font-size: 15px; line-height: 1.6; }
+      #static-fallback .hero-kicker { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 16px; color: #5a5a5c; font-size: 12px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; }
+      #static-fallback .hero-title { margin: 0 0 12px; }
+      #static-fallback .hero-lead { max-width: 540px; margin: 0 0 20px; color: #3a3a3c; font-size: 18px; font-weight: 400; line-height: 1.5; }
+      #static-fallback .upload-card { width: 100%; text-align: left; background: #fff; border: 1px solid #e5e5e5; border-radius: 12px; padding: 24px; box-shadow: rgba(0, 0, 0, 0.08) 0px 4px 12px 0px; }
+      #static-fallback .dropzone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 196px; padding: 28px 20px; border: 1px dashed #e5e5e5; border-radius: 12px; background: #fafafa; cursor: pointer; text-decoration: none; color: inherit; }
+      #static-fallback .dropzone-icon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 9999px; background: #fff; border: 1px solid #e5e5e5; color: #0a0a0a; font-size: 18px; font-weight: 600; }
+      #static-fallback .dropzone-title { font-size: 16px; font-weight: 500; color: #0a0a0a; }
+      #static-fallback .dropzone-hint { font-size: 13px; color: #5a5a5c; }
+      #static-fallback .dropzone .btn { margin-top: 8px; pointer-events: none; }
+      #static-fallback .demo-cta-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px; }
+      #static-fallback .demo-cta-row .btn { width: 100%; }
+      #static-fallback .field-label { display: block; font-size: 13px; font-weight: 500; color: #5a5a5c; margin: 12px 0 6px; }
+      #static-fallback .profile-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; margin-top: 16px; }
+      #static-fallback select, #static-fallback input { width: 100%; border: 1px solid #e5e5e5; border-radius: 8px; padding: 10px 16px; background: #fff; color: #0a0a0a; font-size: 16px; line-height: 1.5; min-height: 40px; }
+      #static-fallback .file-retention-note { margin: 12px 0 0; color: #3a3a3c; font-size: 14px; line-height: 1.6; }
+      #static-fallback .file-retention-note a { color: #0a0a0a; }
+      #static-fallback .steps { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 24px; }
+      #static-fallback .step { text-align: left; background: #fff; border: 1px solid #ededed; border-radius: 12px; padding: 16px; }
+      #static-fallback .step-index { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-bottom: 10px; border-radius: 9999px; background: #f7f7f7; color: #3a3a3c; font-size: 12px; font-weight: 600; }
+      #static-fallback .step h3 { margin-bottom: 4px; font-size: 14px; }
+      #static-fallback .step p { color: #5a5a5c; font-size: 13px; line-height: 1.5; }
+      #static-fallback .landing-sections { width: 100%; margin-top: 40px; text-align: left; }
+      #static-fallback .landing-block { text-align: left; }
+      #static-fallback .landing-block h2 { margin-bottom: 8px; }
+      #static-fallback .landing-block-lead { margin: 0 0 16px; color: #3a3a3c; font-size: 15px; line-height: 1.6; }
+      #static-fallback .ndltd-panel { width: 100%; text-align: left; }
+      #static-fallback .ndltd-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+      #static-fallback .ndltd-form label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #3a3a3c; }
+      #static-fallback .ndltd-form input, #static-fallback .ndltd-form select { width: 100%; padding: 10px 12px; border: 1px solid #e5e5e5; border-radius: 8px; font: inherit; color: #0a0a0a; background: #fff; }
+      #static-fallback .ndltd-form .btn { align-self: end; }
       #static-fallback .landing-plan-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; width: 100%; text-align: left; }
-      #static-fallback .landing-plan-card { border: 1px solid #e5e5e5; border-radius: 12px; padding: 16px; }
-      #static-fallback .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 10px 20px; border-radius: 9999px; text-decoration: none; border: 1px solid #e5e5e5; }
+      #static-fallback .landing-plan-card { display: flex; flex-direction: column; gap: 8px; background: #fff; border: 1px solid #e5e5e5; border-radius: 12px; padding: 16px; box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px; }
+      #static-fallback .landing-plan-card.is-paid { border-color: #00b48a; }
+      #static-fallback .landing-plan-card h3 { margin-bottom: 8px; font-size: 16px; }
+      #static-fallback .landing-plan-price { color: #0a0a0a; font-size: 28px; font-weight: 600; }
+      #static-fallback .landing-plan-card p { color: #3a3a3c; font-size: 14px; line-height: 1.6; }
+      #static-fallback .landing-plan-card ul { margin: 0 0 8px; padding-left: 18px; color: #3a3a3c; font-size: 14px; }
+      #static-fallback .landing-plan-card .btn { margin-top: auto; }
+      #static-fallback .landing-more { margin-top: 24px; color: #3a3a3c; font-size: 15px; }
+      #static-fallback .landing-more a { color: #0a0a0a; }
+      #static-fallback .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 10px 20px; border-radius: 9999px; text-decoration: none; border: 1px solid #e5e5e5; font-size: 14px; font-weight: 500; line-height: 1.3; cursor: pointer; background: transparent; color: #0a0a0a; }
       #static-fallback .btn-primary { background: #0a0a0a; color: #fff; border-color: #0a0a0a; }
       #static-fallback .btn-secondary { background: #fff; color: #0a0a0a; }
-      #static-fallback .btn:disabled { background: #e5e5e5; color: #a8a8aa; border-color: #e5e5e5; cursor: not-allowed; }
-      @media (max-width: 800px) {
-        #static-fallback .hero-title { font-size: 32px; }
+      #static-fallback .btn:disabled, #static-fallback .btn-primary:disabled { background: #e5e5e5; color: #a8a8aa; border-color: #e5e5e5; cursor: not-allowed; }
+      @media (max-width: 960px) {
+        #static-fallback .app-header { height: auto; min-height: 56px; padding: 10px 16px; gap: 8px; flex-wrap: wrap; }
+        #static-fallback .nav-toggle { display: inline-flex; margin-left: auto; }
+        #static-fallback .header-end { margin-left: 0; flex: 0 0 auto; gap: 8px; }
+        #static-fallback .site-nav { display: none; width: 100%; flex-direction: column; align-items: stretch; gap: 0; order: 5; }
+        #static-fallback .header-status { display: none; }
+      }
+      @media (max-width: 768px) {
         #static-fallback .landing-plan-grid { grid-template-columns: 1fr; }
+        #static-fallback .ndltd-form { grid-template-columns: 1fr; }
+      }
+      @media (max-width: 640px) {
+        #static-fallback .app-header { padding: 10px 12px; }
+        #static-fallback .brand-name { font-size: 14px; }
+        #static-fallback [data-tmf-member-slot] { max-width: 46vw; }
+        #static-fallback .landing { padding: 28px 12px 40px; }
+        #static-fallback .hero-title, #static-fallback h1 { font-size: 32px; letter-spacing: -0.6px; }
+        #static-fallback .hero-lead { font-size: 16px; margin-bottom: 16px; }
+        #static-fallback .upload-card { padding: 12px; }
+        #static-fallback .dropzone { min-height: 168px; padding: 20px 12px; }
+        #static-fallback .profile-row, #static-fallback .steps { grid-template-columns: 1fr; }
+        #static-fallback .btn, #static-fallback input, #static-fallback select { min-height: 44px; }
+        #static-fallback h2 { font-size: 20px; }
+        #static-fallback .landing-plan-grid { grid-template-columns: 1fr; }
+      }
+      @media (max-width: 480px) {
+        #static-fallback .header-status-text { display: none; }
       }
     </style>
   </head>
@@ -100,7 +177,28 @@
       <div id="static-fallback">
         <div class="app-shell">
           <header class="app-header">
-            <a class="brand-home" href="/">論文格式健檢</a>
+            <div class="brand">
+              <a class="brand-home" href="/">
+                <span class="brand-mark" aria-hidden="true"></span>
+                <span class="brand-name">論文格式健檢</span>
+              </a>
+            </div>
+            <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">選單</button>
+            <nav id="site-nav" class="site-nav" aria-label="網站導覽">
+              <a href="/">開始健檢</a>
+              <a href="/guide">使用說明</a>
+              <a href="/pricing">價格與訂單</a>
+              <a href="/oral">口試練習</a>
+              <a href="/schools/">論文資料庫</a>
+              <a href="/about">關於本站</a>
+            </nav>
+            <div class="header-end">
+              <div class="header-status" title="公開使用 · 上傳後即可健檢">
+                <span class="status-dot"></span>
+                <span class="header-status-text">公開使用 · 上傳後即可健檢</span>
+              </div>
+              <span data-tmf-member-slot></span>
+            </div>
           </header>
           <section class="landing">
             <div class="landing-inner">
@@ -108,35 +206,132 @@
               <h1 class="hero-title">論文格式健檢</h1>
               <p class="hero-lead">上傳 Word 論文後，系統會對照學校格式規定，用白話告訴你哪裡要改、以及在 Word 裡怎麼調。</p>
               <div class="upload-card" id="upload">
-                <p>把 .docx 論文拖放到上傳區，或點選檔案開始免費健檢。</p>
-                <p><a class="btn btn-primary" href="#upload">開始免費健檢</a></p>
-                <p class="file-retention-note">上傳的論文檔案會在 7 天後由系統每日自動清除；你也可以隨時按『刪除檔案』立即刪除。原檔不會被覆寫。 <a href="/privacy">隱私權說明</a></p>
-              </div>
-              <section class="landing-block" id="landing-plans" aria-labelledby="landing-plan-title">
-                <h2 id="landing-plan-title">價格方案</h2>
-                <p class="landing-block-lead">免費健檢可先看問題清單；需要一鍵修復與下載時再解鎖。</p>
-                <p class="landing-block-lead">目前尚未開放線上付款，付費方案即將開放；付款方式、發票開立與退款方式會在開放付款時於本站公告。免費健檢不受影響，可直接使用。</p>
-                <div class="landing-plan-grid">
-                  <article class="landing-plan-card">
-                    <h3>免費健檢</h3>
-                    <p class="landing-plan-price">NT$0</p>
-                    <p>上傳後即可查看問題清單與健康分數。</p>
-                    <a class="btn btn-secondary" href="#upload">開始免費健檢</a>
-                  </article>
-                  <article class="landing-plan-card is-paid">
-                    <h3>單次修復</h3>
-                    <p class="landing-plan-price">NT$149</p>
-                    <p>解鎖單一文件的一鍵修復與修復檔下載。</p>
-                    <button class="btn btn-primary" type="button" disabled>即將開放</button>
-                  </article>
-                  <article class="landing-plan-card is-paid">
-                    <h3>論文季無限次</h3>
-                    <p class="landing-plan-price">NT$399</p>
-                    <p>有效期間內可無限次一鍵修復並下載修復檔。</p>
-                    <button class="btn btn-primary" type="button" disabled>即將開放</button>
-                  </article>
+                <a class="dropzone" href="#upload">
+                  <div class="dropzone-icon" aria-hidden="true">↑</div>
+                  <div class="dropzone-title">拖放 .docx 到這裡，或點擊選擇檔案</div>
+                  <div class="dropzone-hint">上限 25MB · 僅接受 Word 文件</div>
+                  <span class="btn btn-primary">選擇 .docx</span>
+                </a>
+                <div class="demo-cta-row">
+                  <a class="btn btn-secondary" href="#upload">用範例論文試玩（免上傳）</a>
                 </div>
+                <p class="file-retention-note">上傳的論文檔案會在 7 天後由系統每日自動清除；你也可以隨時按『刪除檔案』立即刪除。原檔不會被覆寫。 <a href="/privacy">隱私權說明</a></p>
+                <label class="field-label" for="profile-select-hero">選擇學校或系所規則</label>
+                <div class="profile-row">
+                  <select id="profile-select-hero">
+                    <option value="tw-thesis-default" selected>台灣碩論常見預設（內建）</option>
+                    <option value="ntu-thesis">台大 NTU 參考預設（參考預設）</option>
+                    <option value="nthu-thesis">清大 NTHU 參考預設（參考預設）</option>
+                    <option value="nycu-thesis">陽明交大 NYCU 參考預設（參考預設）</option>
+                    <option value="ncku-thesis">成大 NCKU 參考預設（參考預設）</option>
+                    <option value="nccu-thesis">政大 NCCU 參考預設（參考預設）</option>
+                  </select>
+                  <button class="btn btn-secondary" type="button">複製／微調</button>
+                </div>
+              </div>
+              <div class="steps">
+                <article class="step">
+                  <div class="step-index">1</div>
+                  <h3>先看問題</h3>
+                  <p>上傳或試玩後，會列出格式哪裡和學校規定不同。</p>
+                </article>
+                <article class="step">
+                  <div class="step-index">2</div>
+                  <h3>知道怎麼改</h3>
+                  <p>每一項都會寫在哪一段，以及在 Word 裡的修改步驟。</p>
+                </article>
+                <article class="step">
+                  <div class="step-index">3</div>
+                  <h3>原檔不會被覆寫</h3>
+                  <p>系統另外產生結果，你原本上傳的檔案會保留。</p>
+                </article>
+              </div>
+              <section class="landing-block ndltd-panel" id="ndltd-search" aria-labelledby="ndltd-search-title">
+                <h2 id="ndltd-search-title">指導教授歷屆論文／研究主題查詢</h2>
+                <p class="landing-block-lead">
+                  依國家圖書館開放書目，查詢指導教授歷屆論文與研究主題。資料涵蓋近年學年度，僅提供書目資訊。
+                  <a href="/schools/"> 查看全臺校系論文統計</a>
+                </p>
+                <form class="ndltd-form" action="/schools/" method="get">
+                  <label>
+                    指導教授
+                    <input type="search" maxlength="100" name="advisor" placeholder="請輸入完整姓名" autocomplete="off" />
+                  </label>
+                  <label>
+                    關鍵字
+                    <input type="search" maxlength="100" name="q" placeholder="論文題目或研究主題" autocomplete="off" />
+                  </label>
+                  <label>
+                    學校
+                    <select name="school">
+                      <option value="">全部學校</option>
+                    </select>
+                  </label>
+                  <label>
+                    系所
+                    <select name="department" disabled>
+                      <option value="">全部系所</option>
+                    </select>
+                  </label>
+                  <button class="btn btn-primary" type="submit">查詢</button>
+                </form>
               </section>
+              <div class="landing-sections">
+                <section class="landing-block" id="landing-plans" aria-labelledby="landing-plan-title">
+                  <h2 id="landing-plan-title">價格方案</h2>
+                  <p class="landing-block-lead">免費健檢可先看問題清單；需要一鍵修復與下載時再解鎖。</p>
+                  <p class="landing-block-lead">目前尚未開放線上付款，付費方案即將開放；付款方式、發票開立與退款方式會在開放付款時於本站公告。免費健檢不受影響，可直接使用。</p>
+                  <div class="landing-plan-grid">
+                    <article class="landing-plan-card">
+                      <h3>免費健檢</h3>
+                      <p class="landing-plan-price">NT$0</p>
+                      <p>上傳後即可查看問題清單與健康分數。</p>
+                      <ul>
+                        <li>格式問題清單</li>
+                        <li>健康分數與統計</li>
+                        <li>修復檔下載鎖定</li>
+                      </ul>
+                      <a class="btn btn-secondary" href="#upload">開始免費健檢</a>
+                    </article>
+                    <article class="landing-plan-card is-paid">
+                      <h3>單次修復</h3>
+                      <p class="landing-plan-price">NT$149</p>
+                      <p>解鎖單一文件的一鍵修復與修復檔下載。</p>
+                      <ul>
+                        <li>綁定目前這份文件</li>
+                        <li>一鍵自動修復</li>
+                        <li>下載修好的 .docx</li>
+                      </ul>
+                      <button class="btn btn-primary" type="button" disabled>即將開放</button>
+                    </article>
+                    <article class="landing-plan-card is-paid">
+                      <h3>論文季無限次</h3>
+                      <p class="landing-plan-price">NT$399</p>
+                      <p>有效期間內可無限次一鍵修復並下載修復檔。</p>
+                      <ul>
+                        <li>期間內不限文件次數</li>
+                        <li>一鍵自動修復</li>
+                        <li>口試 15 題完整內容</li>
+                      </ul>
+                      <button class="btn btn-primary" type="button" disabled>即將開放</button>
+                    </article>
+                  </div>
+                </section>
+              </div>
+              <p class="landing-more">
+                想先了解規則或查各校論文？可到
+                <a href="/guide">使用說明</a>
+                、
+                <a href="/schools/">論文資料庫</a>
+                。
+              </p>
+              <p class="landing-more">
+                <a href="/about">關於本站</a>
+                ·
+                <a href="/privacy">隱私權說明</a>
+                ·
+                <a href="/terms">服務條款</a>
+              </p>
             </div>
           </section>
         </div>

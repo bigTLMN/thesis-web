@@ -241,12 +241,20 @@ export default function App() {
   useEffect(() => {
     api("/api/session")
       .then(async () => {
-        const profileList = await refreshProfiles();
-        await Promise.all([refreshJobs(), refreshAiStatus(), refreshBilling(), restoreBillingOrders()]).catch((e) => {
+        const profileListPromise = refreshProfiles().catch((e) => {
           setError(e.message);
+          return [];
         });
+        await Promise.allSettled([
+          profileListPromise,
+          refreshJobs().catch((e) => setError(e.message)),
+          refreshAiStatus(),
+          refreshBilling(),
+          restoreBillingOrders(),
+        ]);
+        const profileList = await profileListPromise;
         try {
-          await applySchoolQuery(profileList);
+          await applySchoolQuery(profileList || []);
         } catch {
           /* school preset is best-effort; keep the default profile */
         }
@@ -421,7 +429,7 @@ export default function App() {
       }
     }
     if (urlProfileAppliedRef.current) return;
-    const resolved = resolveSchoolPreset(raw, nameMap, profileList);
+    const resolved = resolveSchoolPreset(raw, nameMap, profileList || []);
     if (!resolved) return;
     if (urlProfileAppliedRef.current) return;
     urlProfileAppliedRef.current = true;
@@ -572,6 +580,7 @@ export default function App() {
 
   async function uploadFile(file) {
     if (!file) return;
+    if (boot) return;
     if (!isDocx(file)) {
       setError("請上傳 Word .docx 檔案");
       return;
@@ -595,7 +604,7 @@ export default function App() {
   }
 
   async function startDemo() {
-    if (busy) return;
+    if (busy || boot) return;
     setError("");
     setAiResult(null);
     setCollected([]);
@@ -1095,6 +1104,7 @@ export default function App() {
   function onDropzoneKey(ev) {
     if (ev.key === "Enter" || ev.key === " ") {
       ev.preventDefault();
+      if (boot || busy) return;
       fileInputRef.current?.click();
     }
   }
@@ -1347,7 +1357,13 @@ export default function App() {
         ref={fileInputRef}
         type="file"
         accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-        onChange={onUpload}
+        onChange={(ev) => {
+          if (boot || busy) {
+            ev.target.value = "";
+            return;
+          }
+          onUpload(ev);
+        }}
       />
       <header className="app-header">
         <div className="brand">
@@ -1442,15 +1458,11 @@ export default function App() {
             {aiNotice ? <div className="banner banner-notice">{aiNotice}</div> : null}
 
             <div className="upload-card" id="upload">
-              {boot ? (
-                <p className="muted boot-inline">
-                  <span className="spinner" /> 載入中…
-                </p>
-              ) : null}
               <div
                 className={`dropzone ${dragging ? "is-active" : ""} ${busy || boot ? "is-busy" : ""}`}
                 role="button"
                 tabIndex={0}
+                aria-busy={boot || Boolean(busy)}
                 onClick={() => !busy && !boot && fileInputRef.current?.click()}
                 onKeyDown={onDropzoneKey}
                 onDragEnter={(ev) => { ev.preventDefault(); setDragging(true); }}
