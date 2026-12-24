@@ -35,8 +35,15 @@ UPLOAD_RETRY_AFTER_SEC = "2"
 REPLAY_CHUNK_BYTES = 64 * 1024
 
 _hits: dict[str, deque[float]] = defaultdict(deque)
+_ndltd_hits: dict[str, deque[float]] = defaultdict(deque)
+_ndltd_ip_active: dict[str, int] = defaultdict(int)
 _lock = threading.Lock()
 _active_uploads = 0
+_ndltd_global_active = 0
+NDLTD_RATE_LIMIT = 30
+NDLTD_RATE_WINDOW_SEC = 60
+NDLTD_IP_CONCURRENCY = 4
+NDLTD_GLOBAL_CONCURRENCY = 4
 
 
 def upload_tmp_dir() -> Path:
@@ -68,10 +75,13 @@ def upload_read_timeout_sec() -> float:
 
 
 def reset_limits() -> None:
-    global _active_uploads
+    global _active_uploads, _ndltd_global_active
     with _lock:
         _hits.clear()
+        _ndltd_hits.clear()
+        _ndltd_ip_active.clear()
         _active_uploads = 0
+        _ndltd_global_active = 0
 
 
 def _try_begin_upload() -> bool:
@@ -100,6 +110,41 @@ def check_upload_rate(ip: str) -> None:
         if len(q) >= limit:
             raise HTTPException(status_code=429, detail="上傳次數過多，請稍後再試")
         q.append(now)
+
+
+def check_ndltd_rate(ip: str) -> None:
+    limit = int(os.environ.get("THESIS_NDLTD_RATE_LIMIT", str(NDLTD_RATE_LIMIT)))
+    window = float(os.environ.get("THESIS_NDLTD_RATE_WINDOW_SEC", str(NDLTD_RATE_WINDOW_SEC)))
+    now = time.time()
+    with _lock:
+        q = _ndltd_hits[ip]
+        while q and now - q[0] > window:
+            q.popleft()
+        if len(q) >= limit:
+            raise HTTPException(status_code=429, detail="查詢次數過多，請稍後再試")
+        q.append(now)
+
+
+def begin_ndltd_query(ip: str) -> None:
+    global _ndltd_global_active
+    ip_limit = max(int(os.environ.get("THESIS_NDLTD_IP_CONCURRENCY", str(NDLTD_IP_CONCURRENCY))), 1)
+    global_limit = max(int(os.environ.get("THESIS_NDLTD_GLOBAL_CONCURRENCY", str(NDLTD_GLOBAL_CONCURRENCY))), 1)
+    with _lock:
+        if _ndltd_global_active >= global_limit or _ndltd_ip_active[ip] >= ip_limit:
+            raise HTTPException(status_code=503, detail="目前查詢人數較多，請稍後再試")
+        _ndltd_global_active += 1
+        _ndltd_ip_active[ip] += 1
+
+
+def end_ndltd_query(ip: str) -> None:
+    global _ndltd_global_active
+    with _lock:
+        _ndltd_global_active = max(_ndltd_global_active - 1, 0)
+        current = _ndltd_ip_active.get(ip, 0) - 1
+        if current <= 0:
+            _ndltd_ip_active.pop(ip, None)
+        else:
+            _ndltd_ip_active[ip] = current
 
 
 def uploads_usage_bytes() -> int:

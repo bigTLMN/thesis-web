@@ -10,6 +10,7 @@ import {
   studentMessage,
 } from "./findingDisplay.js";
 import LandingSections from "./landing/LandingSections.jsx";
+import NdltdSearchPanel from "./NdltdSearchPanel.jsx";
 import OralPanel from "./OralPanel.jsx";
 import OrdersPanel from "./OrdersPanel.jsx";
 import UnlockPanel from "./UnlockPanel.jsx";
@@ -1393,7 +1394,7 @@ export default function App() {
             {error ? <div className="banner banner-error">{error}</div> : null}
             {aiNotice ? <div className="banner banner-notice">{aiNotice}</div> : null}
 
-            <div className="upload-card">
+            <div className="upload-card" id="upload">
               <div
                 className={`dropzone ${dragging ? "is-active" : ""} ${busy ? "is-busy" : ""}`}
                 role="button"
@@ -1460,6 +1461,7 @@ export default function App() {
               </div>
             ) : null}
 
+            <NdltdSearchPanel />
             <p className="landing-more">
               想先了解規則或查各校論文？可到
               <a href="/guide">使用說明</a>

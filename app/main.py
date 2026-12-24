@@ -48,13 +48,7 @@ from app.config import (
 from app.db import connect, dumps, init_db, loads, row_to_dict, tx, utcnow
 from app.engine.demo import DEMO_FILENAME, build_demo_thesis_bytes
 from app.legal_pages import ABOUT_HTML, PRIVACY_HTML, TERMS_HTML
-from app.ndltd_pages import (
-    schools_file,
-    schools_index,
-    schools_redirect,
-    sitemap_response,
-    topics_file,
-)
+from app.ndltd import create_query_router, register_page_routes
 from app.engine.profile import BUILTIN_ORDER, DEFAULT_PROFILE_ID, list_profiles, load_builtin, sanitize_rules
 from app.engine.safety import DocxSafetyError
 from app.limits import UploadGuardMiddleware, check_disk_quota, clear_upload_tmp
@@ -272,21 +266,6 @@ def sitemap_xml() -> Response:
     return Response(SITEMAP_XML, media_type="application/xml; charset=utf-8")
 
 
-@app.get("/sitemap-ndltd-index.xml")
-def sitemap_ndltd_index() -> Response:
-    return sitemap_response("sitemap-ndltd-index.xml")
-
-
-@app.get("/sitemap-schools.xml")
-def sitemap_schools() -> Response:
-    return sitemap_response("sitemap-schools.xml")
-
-
-@app.get("/sitemap-topics.xml")
-def sitemap_topics() -> Response:
-    return sitemap_response("sitemap-topics.xml")
-
-
 @app.get("/privacy")
 def privacy_page() -> HTMLResponse:
     return HTMLResponse(PRIVACY_HTML, media_type="text/html; charset=utf-8")
@@ -300,36 +279,6 @@ def terms_page() -> HTMLResponse:
 @app.get("/about")
 def about_page() -> HTMLResponse:
     return HTMLResponse(ABOUT_HTML, media_type="text/html; charset=utf-8")
-
-
-@app.get("/schools")
-def schools_no_slash():
-    return schools_redirect()
-
-
-@app.get("/schools/")
-def schools_home():
-    return schools_index()
-
-
-@app.get("/schools/{full_path:path}")
-def schools_pages(full_path: str):
-    return schools_file(full_path)
-
-
-@app.get("/topics")
-def topics_no_slash():
-    return RedirectResponse(url="/topics/index.html", status_code=307)
-
-
-@app.get("/topics/")
-def topics_home():
-    return topics_file("index.html")
-
-
-@app.get("/topics/{full_path:path}")
-def topics_pages(full_path: str):
-    return topics_file(full_path)
 
 
 @app.get("/favicon.ico")
@@ -1071,6 +1020,10 @@ async def oral_generate(request: Request) -> dict[str, Any]:
                 if hasattr(maybe_awaitable, "__await__"):
                     await maybe_awaitable
     return await run_in_threadpool(generate_oral_questions, text, owner)
+
+
+register_page_routes(app)
+app.include_router(create_query_router())
 
 
 if WEB_DIST.exists():

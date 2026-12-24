@@ -2519,3 +2519,74 @@ input[type="file"] {
     display: none;
   }
 }
+
+.ndltd-panel {
+  text-align: left;
+}
+
+.ndltd-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.ndltd-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.ndltd-form input,
+.ndltd-form select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  font: inherit;
+  color: var(--text-primary);
+  background: #fff;
+}
+
+.ndltd-form .btn {
+  align-self: end;
+}
+
+.ndltd-result-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.ndltd-result-list li {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+}
+
+.ndltd-pager,
+.ndltd-cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-top: 16px;
+}
+
+.ndltd-attribution {
+  margin-top: 12px;
+  font-size: 13px;
+}
+
+@media (max-width: 768px) {
+  .ndltd-form {
+    grid-template-columns: 1fr;
+  }
+}

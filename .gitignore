@@ -15,5 +15,9 @@ venv/
 *.db
 *.sqlite
 *.sqlite3
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+trends_cache.json
 ndltd-data/
 node_modules/
