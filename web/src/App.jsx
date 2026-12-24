@@ -10,10 +10,12 @@ import {
   studentMessage,
 } from "./findingDisplay.js";
 import LandingSections from "./landing/LandingSections.jsx";
+import { FILE_RETENTION_NOTE } from "./landing/landingData.js";
 import NdltdSearchPanel from "./NdltdSearchPanel.jsx";
 import OralPanel from "./OralPanel.jsx";
 import OrdersPanel from "./OrdersPanel.jsx";
 import UnlockPanel from "./UnlockPanel.jsx";
+import { readSchoolQuery, resolveSchoolPreset } from "./schoolPreset.js";
 
 const STATUS_LABEL = {
   queued: "排隊中",
@@ -221,8 +223,10 @@ export default function App() {
   const [mobilePane, setMobilePane] = useState("inspect");
   const [entitlement, setEntitlement] = useState(null);
   const [billingProvider, setBillingProvider] = useState("");
-  const [paymentsEnabled, setPaymentsEnabled] = useState(true);
-  const [paymentsMessage, setPaymentsMessage] = useState("");
+  const [paymentsEnabled, setPaymentsEnabled] = useState(false);
+  const [paymentsMessage, setPaymentsMessage] = useState("目前尚未開放付款");
+  const [schoolHint, setSchoolHint] = useState("");
+  const urlProfileAppliedRef = useRef(false);
   const [navOpen, setNavOpen] = useState(false);
   const [page] = useState(() => currentPage());
   const [openTech, setOpenTech] = useState({});
@@ -236,7 +240,11 @@ export default function App() {
 
   useEffect(() => {
     api("/api/session")
-      .then(() => Promise.all([refreshProfiles(), refreshJobs(), refreshAiStatus(), refreshBilling(), restoreBillingOrders()]))
+      .then(async () => {
+        const profileList = await refreshProfiles();
+        await Promise.all([refreshJobs(), refreshAiStatus(), refreshBilling(), restoreBillingOrders()]);
+        await applySchoolQuery(profileList);
+      })
       .catch((e) => setError(e.message))
       .finally(() => setBoot(false));
   }, []);
@@ -385,7 +393,29 @@ export default function App() {
 
   async function refreshProfiles() {
     const data = await api("/api/profiles");
-    setProfiles(data.profiles || []);
+    const list = data.profiles || [];
+    setProfiles(list);
+    return list;
+  }
+
+  async function applySchoolQuery(profileList) {
+    if (urlProfileAppliedRef.current) return;
+    const raw = readSchoolQuery();
+    if (!raw) return;
+    let nameMap = {};
+    if (/^s-[0-9a-f]+$/i.test(raw)) {
+      try {
+        const data = await api("/api/ndltd/school-names");
+        nameMap = data.schools || {};
+      } catch {
+        return;
+      }
+    }
+    const resolved = resolveSchoolPreset(raw, nameMap, profileList);
+    if (!resolved) return;
+    urlProfileAppliedRef.current = true;
+    setProfileId(resolved.profileId);
+    if (resolved.hint) setSchoolHint(resolved.hint);
   }
   async function refreshJobs() {
     const data = await api("/api/jobs");
@@ -1295,14 +1325,6 @@ export default function App() {
     );
   }
 
-  if (boot) {
-    return (
-      <div className="boot-wrap">
-        <span className="spinner" /> 載入中…
-      </div>
-    );
-  }
-
   return (
     <div className="app-shell">
       <input
@@ -1348,7 +1370,7 @@ export default function App() {
           <div className="landing-inner landing-inner-wide">
             <h1 className="hero-title">使用說明</h1>
             <p className="hero-lead">這裡整理健檢原因、各校參考規則與常見問題。要開始檢查，請回到首頁上傳或試玩範例。</p>
-            <LandingSections onSelectPlan={startCheckout} busy={busy || payBusy} showPlans={false} />
+            <LandingSections onSelectPlan={startCheckout} busy={busy || payBusy} showPlans={false} paymentsEnabled={paymentsEnabled} />
             <p className="landing-back"><a href="/">回到首頁開始健檢</a></p>
           </div>
         </section>
@@ -1364,7 +1386,7 @@ export default function App() {
               <p className="hero-lead">{paymentsMessage || "目前尚未開放付款"}。你仍可免費健檢與試玩範例論文。</p>
             )}
             {error ? <div className="banner banner-error">{error}</div> : null}
-            <LandingSections onSelectPlan={startCheckout} busy={busy || payBusy} showIntro={false} />
+            <LandingSections onSelectPlan={startCheckout} busy={busy || payBusy} showIntro={false} paymentsEnabled={paymentsEnabled} />
             <OrdersPanel orders={orders} job={job} payBusy={payBusy} onBindOrder={bindUnfulfilledOrder} />
             {pendingOrder && (pendingOrder.provider === "mock" || billingProvider === "mock") ? (
               <div className="landing-checkout">
@@ -1387,7 +1409,7 @@ export default function App() {
             <h1 className="hero-title">口試練習</h1>
             <p className="hero-lead">可貼上摘要或上傳文字檔，產生口試練習題。這不會改動你的論文檔案。</p>
             {error ? <div className="banner banner-error">{error}</div> : null}
-            <OralPanel unlockEpoch={unlockEpoch} onNeedUnlock={requestUnlock} />
+            <OralPanel unlockEpoch={unlockEpoch} onNeedUnlock={requestUnlock} paymentsEnabled={paymentsEnabled} />
           </div>
         </section>
       ) : null}
@@ -1404,11 +1426,16 @@ export default function App() {
             {aiNotice ? <div className="banner banner-notice">{aiNotice}</div> : null}
 
             <div className="upload-card" id="upload">
+              {boot ? (
+                <p className="muted boot-inline">
+                  <span className="spinner" /> 載入中…
+                </p>
+              ) : null}
               <div
-                className={`dropzone ${dragging ? "is-active" : ""} ${busy ? "is-busy" : ""}`}
+                className={`dropzone ${dragging ? "is-active" : ""} ${busy || boot ? "is-busy" : ""}`}
                 role="button"
                 tabIndex={0}
-                onClick={() => !busy && fileInputRef.current?.click()}
+                onClick={() => !busy && !boot && fileInputRef.current?.click()}
                 onKeyDown={onDropzoneKey}
                 onDragEnter={(ev) => { ev.preventDefault(); setDragging(true); }}
                 onDragOver={(ev) => { ev.preventDefault(); setDragging(true); }}
@@ -1416,7 +1443,7 @@ export default function App() {
                 onDrop={(ev) => {
                   ev.preventDefault();
                   setDragging(false);
-                  if (busy) return;
+                  if (busy || boot) return;
                   uploadFile(ev.dataTransfer.files?.[0]);
                 }}
               >
@@ -1429,12 +1456,18 @@ export default function App() {
                 <button
                   className="btn btn-secondary"
                   type="button"
-                  disabled={Boolean(busy)}
+                  disabled={Boolean(busy) || boot}
                   onClick={startDemo}
                 >
                   用範例論文試玩（免上傳）
                 </button>
               </div>
+              {schoolHint ? <p className="profile-hint school-query-hint">{schoolHint}</p> : null}
+              <p className="file-retention-note">
+                {FILE_RETENTION_NOTE}
+                {" "}
+                <a href="/privacy">隱私權說明</a>
+              </p>
               {renderProfilePicker(false)}
             </div>
 
@@ -1471,6 +1504,12 @@ export default function App() {
             ) : null}
 
             <NdltdSearchPanel />
+            <LandingSections
+              onSelectPlan={startCheckout}
+              busy={busy || payBusy || boot}
+              showIntro={false}
+              paymentsEnabled={paymentsEnabled}
+            />
             <p className="landing-more">
               想先了解規則或查各校論文？可到
               <a href="/guide">使用說明</a>
@@ -1961,7 +2000,7 @@ export default function App() {
             </>
             )}
             <div className="workspace-oral">
-              <OralPanel unlockEpoch={unlockEpoch} onNeedUnlock={requestUnlock} />
+              <OralPanel unlockEpoch={unlockEpoch} onNeedUnlock={requestUnlock} paymentsEnabled={paymentsEnabled} />
             </div>
           </aside>
         </div>

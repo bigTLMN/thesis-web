@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import html as html_lib
 import os
 import re
 from pathlib import Path
@@ -72,6 +73,29 @@ _CSS_HREFS = (
     'href="../../../assets/style.css"',
     "href='../../../assets/style.css'",
 )
+_TITLE_RE = re.compile(r"<title>(.*?)</title>", re.I | re.S)
+_H1_RE = re.compile(r"<h1\b[^>]*>(.*?)</h1>", re.I | re.S)
+_CTA_ASIDE_RE = re.compile(
+    r'(<aside\b[^>]*\bclass\s*=\s*["\'][^"\']*\bcta\b[^"\']*["\'][^>]*>)(.*?)(</aside>)',
+    re.I | re.S,
+)
+_CTA_BTN_RE = re.compile(
+    r"<a\b([^>]*\bclass\s*=\s*[\"'][^\"']*\bbtn\b[^\"']*[\"'][^>]*)>(.*?)</a>",
+    re.I | re.S,
+)
+_HREF_ATTR_RE = re.compile(r"""(\bhref\s*=\s*["'])([^"']*)(["'])""", re.I)
+_BREADCRUMB_SCHOOL_RE = re.compile(
+    r"""<a\s+href=["'](?:https://thesis\.tmfdesk\.com)?/schools/(s-[0-9a-f]+)/["']>([^<]+)</a>""",
+    re.I,
+)
+_TAG_RE = re.compile(r"<[^>]+>")
+_SCHOOL_HEADING_CUTOFFS = (
+    "博碩士論文統計與系所一覽",
+    "博碩士論文統計",
+    "歷屆博碩士論文",
+    "博碩士論文",
+)
+_school_name_cache: tuple[str, float, dict[str, str]] | None = None
 
 
 def default_data_dir() -> Path:
@@ -198,6 +222,141 @@ def _ensure_share_head_tags(html: str) -> str:
     return html
 
 
+def _plain_text(value: str) -> str:
+    text = html_lib.unescape(_TAG_RE.sub("", value or ""))
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _name_from_heading(text: str) -> str:
+    cleaned = _plain_text(text)
+    if not cleaned:
+        return ""
+    cleaned = cleaned.split("｜", 1)[0].strip()
+    for marker in _SCHOOL_HEADING_CUTOFFS:
+        if marker in cleaned:
+            prefix = cleaned.split(marker, 1)[0].strip()
+            if prefix:
+                return prefix
+    if cleaned.endswith("論文格式健檢"):
+        cleaned = cleaned[: -len("論文格式健檢")].strip(" ｜")
+    return cleaned
+
+
+def parse_school_name_from_html(html: str) -> str:
+    try:
+        title_match = _TITLE_RE.search(html or "")
+        if title_match:
+            name = _name_from_heading(title_match.group(1))
+            if name:
+                return name
+        h1_match = _H1_RE.search(html or "")
+        if h1_match:
+            return _name_from_heading(h1_match.group(1))
+    except Exception:
+        return ""
+    return ""
+
+
+def school_name_map() -> dict[str, str]:
+    global _school_name_cache
+    root = _resolved_root()
+    if root is None:
+        return {}
+    schools_dir = root / "schools"
+    try:
+        stamp = schools_dir.stat().st_mtime if schools_dir.is_dir() else root.stat().st_mtime
+    except OSError:
+        stamp = 0.0
+    key = str(root)
+    cached = _school_name_cache
+    if cached and cached[0] == key and cached[1] == stamp:
+        return cached[2]
+    mapping: dict[str, str] = {}
+    if schools_dir.is_dir():
+        try:
+            children = list(schools_dir.iterdir())
+        except OSError:
+            children = []
+        for child in children:
+            try:
+                if not child.is_dir() or not SCHOOL_RE.fullmatch(child.name):
+                    continue
+                index = child / "index.html"
+                if not index.is_file():
+                    continue
+                snippet = index.read_text(encoding="utf-8")[:12000]
+                name = parse_school_name_from_html(snippet)
+                if name:
+                    mapping[child.name] = name
+            except Exception:
+                continue
+    _school_name_cache = (key, stamp, mapping)
+    return mapping
+
+
+def _school_name_for_page(html: str, kind: str, school_id: str | None) -> str:
+    try:
+        if school_id:
+            mapped = school_name_map().get(school_id) or ""
+            if mapped:
+                return mapped
+        crumb = _BREADCRUMB_SCHOOL_RE.search(html or "")
+        if crumb:
+            name = _plain_text(crumb.group(2))
+            if name:
+                return name
+        if kind == "school":
+            return parse_school_name_from_html(html)
+        if kind == "department":
+            title_name = parse_school_name_from_html(html)
+            if title_name:
+                return title_name
+    except Exception:
+        return school_id or ""
+    return school_id or ""
+
+
+def _cta_href(kind: str, school_id: str | None) -> str:
+    if kind in {"school", "department"} and school_id and SCHOOL_RE.fullmatch(school_id):
+        return f"{SITE_ORIGIN}/?school={school_id}#upload"
+    return f"{SITE_ORIGIN}/#upload"
+
+
+def _cta_label(kind: str, school_name: str, school_id: str | None) -> str:
+    if kind in {"school", "department"}:
+        if school_name:
+            return f"用{school_name}格式預設免費健檢"
+        if school_id:
+            return f"前往免費論文格式健檢（{school_id}）"
+    return "前往免費論文格式健檢"
+
+
+def _rewrite_cta_aside(html: str, kind: str, school_id: str | None) -> str:
+    school_name = ""
+    if kind in {"school", "department"}:
+        school_name = _school_name_for_page(html, kind, school_id)
+    href = _cta_href(kind, school_id)
+    label = html_lib.escape(_cta_label(kind, school_name, school_id), quote=False)
+
+    def replace_aside(match: re.Match[str]) -> str:
+        inner = match.group(2)
+
+        def replace_btn(btn_match: re.Match[str]) -> str:
+            attrs = btn_match.group(1)
+            if _HREF_ATTR_RE.search(attrs):
+                attrs = _HREF_ATTR_RE.sub(rf"\1{href}\3", attrs, count=1)
+            else:
+                attrs = f'{attrs} href="{href}"'
+            return f"<a{attrs}>{label}</a>"
+
+        updated, count = _CTA_BTN_RE.subn(replace_btn, inner, count=1)
+        if count == 0:
+            return match.group(0)
+        return match.group(1) + updated + match.group(3)
+
+    return _CTA_ASIDE_RE.sub(replace_aside, html, count=1)
+
+
 def rewrite_html(html: str, kind: str, school_id: str | None = None) -> str:
     for old in _CSS_HREFS:
         html = html.replace(old, f'href="{CSS_HREF}"')
@@ -225,6 +384,10 @@ def rewrite_html(html: str, kind: str, school_id: str | None = None) -> str:
             html = html.replace("</main>", cta + "</main>", 1)
         else:
             html += cta
+    try:
+        html = _rewrite_cta_aside(html, kind, school_id)
+    except Exception:
+        return html
     return html
 
 
@@ -255,6 +418,10 @@ def _require_page(*parts: str) -> None:
 
 
 def register_page_routes(app: FastAPI) -> None:
+    @app.get("/api/ndltd/school-names")
+    def ndltd_school_names() -> dict[str, dict[str, str]]:
+        return {"schools": school_name_map()}
+
     @app.api_route("/schools", methods=["GET", "HEAD"])
     def schools_redirect() -> RedirectResponse:
         return RedirectResponse(url="/schools/", status_code=301)

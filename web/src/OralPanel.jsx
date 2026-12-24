@@ -7,7 +7,7 @@ function isOralFile(file) {
   return name.endsWith(".docx") || name.endsWith(".txt");
 }
 
-export default function OralPanel({ unlockEpoch = 0, onNeedUnlock }) {
+export default function OralPanel({ unlockEpoch = 0, onNeedUnlock, paymentsEnabled = false }) {
   const [text, setText] = useState("");
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -109,8 +109,16 @@ export default function OralPanel({ unlockEpoch = 0, onNeedUnlock }) {
                 <article key={item.number} className="oral-card is-locked">
                   <h3>第 {item.number} 題 · {item.category}</h3>
                   <p>此題完整內容已鎖定。解鎖後可查看題目、提問意圖與答題要點。</p>
-                  <button className="btn btn-secondary" type="button" onClick={() => onNeedUnlock?.()}>
-                    升級解鎖
+                  <button
+                    className="btn btn-secondary"
+                    type="button"
+                    disabled={!paymentsEnabled}
+                    onClick={() => {
+                      if (!paymentsEnabled) return;
+                      onNeedUnlock?.();
+                    }}
+                  >
+                    {paymentsEnabled ? "升級解鎖" : "即將開放"}
                   </button>
                 </article>
               ) : (
@@ -131,8 +139,16 @@ export default function OralPanel({ unlockEpoch = 0, onNeedUnlock }) {
           {!result.unlocked ? (
             <div className="oral-upgrade">
               <p>解鎖後可查看完整 15 題。請選擇 NT$149 單次修復或 NT$399 論文季方案。</p>
-              <button className="btn btn-primary" type="button" onClick={() => onNeedUnlock?.()}>
-                前往解鎖
+              <button
+                className="btn btn-primary"
+                type="button"
+                disabled={!paymentsEnabled}
+                onClick={() => {
+                  if (!paymentsEnabled) return;
+                  onNeedUnlock?.();
+                }}
+              >
+                {paymentsEnabled ? "前往解鎖" : "即將開放"}
               </button>
             </div>
           ) : null}

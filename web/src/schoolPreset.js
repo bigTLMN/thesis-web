@@ -1,0 +1,71 @@
+export const BUILTIN_PROFILE_IDS = [
+  "tw-thesis-default",
+  "ntu-thesis",
+  "nthu-thesis",
+  "nycu-thesis",
+  "ncku-thesis",
+  "nccu-thesis",
+];
+
+export const SCHOOL_PROFILE_BY_NAME = {
+  國立臺灣大學: "ntu-thesis",
+  國立清華大學: "nthu-thesis",
+  國立陽明交通大學: "nycu-thesis",
+  國立成功大學: "ncku-thesis",
+  國立政治大學: "nccu-thesis",
+};
+
+export const PROFILE_HINT_LABEL = {
+  "tw-thesis-default": "台灣碩論常見預設",
+  "ntu-thesis": "台大 NTU 參考預設",
+  "nthu-thesis": "清大 NTHU 參考預設",
+  "nycu-thesis": "陽明交大 NYCU 參考預設",
+  "ncku-thesis": "成大 NCKU 參考預設",
+  "nccu-thesis": "政大 NCCU 參考預設",
+};
+
+export const FILE_RETENTION_NOTE =
+  "上傳的論文檔案會在 7 天後由系統每日自動清除；你也可以隨時按『刪除檔案』立即刪除。原檔不會被覆寫。";
+
+export const PAYMENT_COMING_SOON_NOTE =
+  "目前尚未開放線上付款，付費方案即將開放；付款方式、發票開立與退款方式會在開放付款時於本站公告。免費健檢不受影響，可直接使用。";
+
+const SCHOOL_ID_RE = /^s-[0-9a-f]+$/i;
+
+export function readSchoolQuery() {
+  try {
+    return String(new URLSearchParams(window.location.search).get("school") || "").trim();
+  } catch {
+    return "";
+  }
+}
+
+export function resolveSchoolPreset(raw, nameMap, profiles) {
+  const value = String(raw || "").trim();
+  if (!value) return null;
+  const knownIds = new Set([
+    ...BUILTIN_PROFILE_IDS,
+    ...((profiles || []).map((item) => item?.id).filter(Boolean)),
+  ]);
+  if (knownIds.has(value)) {
+    return { profileId: value, schoolName: "", hint: "" };
+  }
+
+  let schoolName = "";
+  if (SCHOOL_ID_RE.test(value)) {
+    schoolName = String((nameMap && nameMap[value]) || "").trim();
+    if (!schoolName) return null;
+  } else if (/[\u4e00-\u9fff]/.test(value) && value.length <= 40) {
+    schoolName = value;
+  } else {
+    return null;
+  }
+
+  const profileId = SCHOOL_PROFILE_BY_NAME[schoolName] || "tw-thesis-default";
+  const presetLabel = PROFILE_HINT_LABEL[profileId] || PROFILE_HINT_LABEL["tw-thesis-default"];
+  const hint =
+    profileId === "tw-thesis-default"
+      ? `已帶入『${schoolName}』：目前沒有該校專屬預設，已先套用『台灣碩論常見預設』，可依系所規範複製／微調。`
+      : `已依${schoolName}頁面預選『${presetLabel}』，可依系所規範微調。`;
+  return { profileId, schoolName, hint };
+}

@@ -2476,6 +2476,25 @@ input[type="file"] {
   color: var(--text-primary);
 }
 
+.file-retention-note,
+.school-query-hint {
+  margin: 12px 0 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.file-retention-note a {
+  color: var(--text-primary);
+}
+
+.boot-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
 .site-footer {
   display: flex;
   flex-wrap: wrap;

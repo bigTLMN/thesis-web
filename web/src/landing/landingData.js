@@ -131,6 +131,12 @@ export const LANDING_PLANS = [
   },
 ];
 
+export const FILE_RETENTION_NOTE =
+  "上傳的論文檔案會在 7 天後由系統每日自動清除；你也可以隨時按『刪除檔案』立即刪除。原檔不會被覆寫。";
+
+export const PAYMENT_COMING_SOON_NOTE =
+  "目前尚未開放線上付款，付費方案即將開放；付款方式、發票開立與退款方式會在開放付款時於本站公告。免費健檢不受影響，可直接使用。";
+
 export const landingData = {
   painPoints: LANDING_PAIN_POINTS,
   schools: LANDING_SCHOOLS,

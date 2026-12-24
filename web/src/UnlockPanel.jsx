@@ -7,7 +7,7 @@ export default function UnlockPanel({
   entitlement,
   pendingOrder,
   billingProvider,
-  paymentsEnabled = true,
+  paymentsEnabled = false,
   paymentsMessage = "",
   busy,
   payBusy,
@@ -45,19 +45,25 @@ export default function UnlockPanel({
         <p className="unlock-status is-locked">{paymentsMessage || "目前尚未開放付款"}</p>
       ) : null}
 
-      {!unlocked && paymentsEnabled ? (
+      {!unlocked ? (
         <div className="unlock-plan-row">
-          {PAID_PLANS.map((plan) => (
-            <button
-              key={plan.id}
-              className="btn btn-primary"
-              type="button"
-              disabled={Boolean(busy) || Boolean(payBusy) || !ready}
-              onClick={() => onSelectPlan(plan)}
-            >
-              解鎖 · {plan.name} {plan.priceLabel}
-            </button>
-          ))}
+          {PAID_PLANS.map((plan) =>
+            paymentsEnabled ? (
+              <button
+                key={plan.id}
+                className="btn btn-primary"
+                type="button"
+                disabled={Boolean(busy) || Boolean(payBusy) || !ready}
+                onClick={() => onSelectPlan(plan)}
+              >
+                解鎖 · {plan.name} {plan.priceLabel}
+              </button>
+            ) : (
+              <button key={plan.id} className="btn btn-primary" type="button" disabled>
+                即將開放
+              </button>
+            )
+          )}
         </div>
       ) : null}
 

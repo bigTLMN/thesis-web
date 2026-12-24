@@ -1,6 +1,12 @@
-import { landingData } from "./landingData.js";
+import { landingData, PAYMENT_COMING_SOON_NOTE } from "./landingData.js";
 
-export default function LandingSections({ onSelectPlan, busy, showIntro = true, showPlans = true }) {
+export default function LandingSections({
+  onSelectPlan,
+  busy,
+  showIntro = true,
+  showPlans = true,
+  paymentsEnabled = false,
+}) {
   return (
     <div className="landing-sections">
       {showIntro ? (
@@ -71,27 +77,34 @@ export default function LandingSections({ onSelectPlan, busy, showIntro = true, 
       <section className="landing-block" id="landing-plans" aria-labelledby="landing-plan-title">
         <h2 id="landing-plan-title">價格方案</h2>
         <p className="landing-block-lead">免費健檢可先看問題清單；需要一鍵修復與下載時再解鎖。</p>
+        {paymentsEnabled ? null : <p className="landing-block-lead">{PAYMENT_COMING_SOON_NOTE}</p>}
         <div className="landing-plan-grid">
-          {landingData.plans.map((plan) => (
-            <article key={plan.id} className={`landing-plan-card ${plan.planId ? "is-paid" : ""}`}>
-              <h3>{plan.name}</h3>
-              <p className="landing-plan-price">{plan.priceLabel}</p>
-              <p>{plan.summary}</p>
-              <ul>
-                {plan.features.map((feature) => (
-                  <li key={feature}>{feature}</li>
-                ))}
-              </ul>
-              <button
-                className={plan.planId ? "btn btn-primary" : "btn btn-secondary"}
-                type="button"
-                disabled={Boolean(busy)}
-                onClick={() => onSelectPlan?.(plan)}
-              >
-                {plan.cta}
-              </button>
-            </article>
-          ))}
+          {landingData.plans.map((plan) => {
+            const paidLocked = Boolean(plan.planId) && !paymentsEnabled;
+            return (
+              <article key={plan.id} className={`landing-plan-card ${plan.planId ? "is-paid" : ""}`}>
+                <h3>{plan.name}</h3>
+                <p className="landing-plan-price">{plan.priceLabel}</p>
+                <p>{plan.summary}</p>
+                <ul>
+                  {plan.features.map((feature) => (
+                    <li key={feature}>{feature}</li>
+                  ))}
+                </ul>
+                <button
+                  className={plan.planId ? "btn btn-primary" : "btn btn-secondary"}
+                  type="button"
+                  disabled={Boolean(busy) || paidLocked}
+                  onClick={() => {
+                    if (paidLocked) return;
+                    onSelectPlan?.(plan);
+                  }}
+                >
+                  {paidLocked ? "即將開放" : plan.cta}
+                </button>
+              </article>
+            );
+          })}
         </div>
       </section>
       ) : null}

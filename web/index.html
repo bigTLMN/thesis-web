@@ -72,9 +72,76 @@
     />
     <link rel="stylesheet" href="/_member/member.css?v=1" />
     <script src="/_member/member.js?v=1" defer data-site="thesis"></script>
+    <style>
+      #static-fallback { font-family: Inter, "Noto Sans TC", system-ui, sans-serif; color: #0a0a0a; background: #fff; }
+      #static-fallback .app-header { display: flex; align-items: center; min-height: 56px; padding: 0 24px; border-bottom: 1px solid #e5e5e5; }
+      #static-fallback .brand-home { color: inherit; text-decoration: none; font-weight: 600; }
+      #static-fallback .landing { padding: 56px 24px 72px; display: flex; justify-content: center; }
+      #static-fallback .landing-inner { width: min(960px, 100%); display: flex; flex-direction: column; align-items: center; text-align: center; }
+      #static-fallback .hero-kicker { margin-bottom: 16px; color: #5a5a5c; font-size: 12px; font-weight: 600; }
+      #static-fallback .hero-title { margin: 0 0 12px; font-size: 48px; line-height: 1.1; }
+      #static-fallback .hero-lead { max-width: 540px; margin: 0 0 20px; color: #3a3a3c; font-size: 18px; line-height: 1.5; }
+      #static-fallback .upload-card { width: 100%; text-align: left; border: 1px solid #e5e5e5; border-radius: 12px; padding: 24px; }
+      #static-fallback .file-retention-note, #static-fallback .landing-block-lead { color: #3a3a3c; font-size: 15px; line-height: 1.6; }
+      #static-fallback .landing-plan-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; width: 100%; text-align: left; }
+      #static-fallback .landing-plan-card { border: 1px solid #e5e5e5; border-radius: 12px; padding: 16px; }
+      #static-fallback .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 10px 20px; border-radius: 9999px; text-decoration: none; border: 1px solid #e5e5e5; }
+      #static-fallback .btn-primary { background: #0a0a0a; color: #fff; border-color: #0a0a0a; }
+      #static-fallback .btn-secondary { background: #fff; color: #0a0a0a; }
+      #static-fallback .btn:disabled { background: #e5e5e5; color: #a8a8aa; border-color: #e5e5e5; cursor: not-allowed; }
+      @media (max-width: 800px) {
+        #static-fallback .hero-title { font-size: 32px; }
+        #static-fallback .landing-plan-grid { grid-template-columns: 1fr; }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="static-fallback">
+        <div class="app-shell">
+          <header class="app-header">
+            <a class="brand-home" href="/">論文格式健檢</a>
+          </header>
+          <section class="landing">
+            <div class="landing-inner">
+              <div class="hero-kicker">免帳號即可使用 · 檔案 7 天後自動清除</div>
+              <h1 class="hero-title">論文格式健檢</h1>
+              <p class="hero-lead">上傳 Word 論文後，系統會對照學校格式規定，用白話告訴你哪裡要改、以及在 Word 裡怎麼調。</p>
+              <div class="upload-card" id="upload">
+                <p>把 .docx 論文拖放到上傳區，或點選檔案開始免費健檢。</p>
+                <p><a class="btn btn-primary" href="#upload">開始免費健檢</a></p>
+                <p class="file-retention-note">上傳的論文檔案會在 7 天後由系統每日自動清除；你也可以隨時按『刪除檔案』立即刪除。原檔不會被覆寫。 <a href="/privacy">隱私權說明</a></p>
+              </div>
+              <section class="landing-block" id="landing-plans" aria-labelledby="landing-plan-title">
+                <h2 id="landing-plan-title">價格方案</h2>
+                <p class="landing-block-lead">免費健檢可先看問題清單；需要一鍵修復與下載時再解鎖。</p>
+                <p class="landing-block-lead">目前尚未開放線上付款，付費方案即將開放；付款方式、發票開立與退款方式會在開放付款時於本站公告。免費健檢不受影響，可直接使用。</p>
+                <div class="landing-plan-grid">
+                  <article class="landing-plan-card">
+                    <h3>免費健檢</h3>
+                    <p class="landing-plan-price">NT$0</p>
+                    <p>上傳後即可查看問題清單與健康分數。</p>
+                    <a class="btn btn-secondary" href="#upload">開始免費健檢</a>
+                  </article>
+                  <article class="landing-plan-card is-paid">
+                    <h3>單次修復</h3>
+                    <p class="landing-plan-price">NT$149</p>
+                    <p>解鎖單一文件的一鍵修復與修復檔下載。</p>
+                    <button class="btn btn-primary" type="button" disabled>即將開放</button>
+                  </article>
+                  <article class="landing-plan-card is-paid">
+                    <h3>論文季無限次</h3>
+                    <p class="landing-plan-price">NT$399</p>
+                    <p>有效期間內可無限次一鍵修復並下載修復檔。</p>
+                    <button class="btn btn-primary" type="button" disabled>即將開放</button>
+                  </article>
+                </div>
+              </section>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
