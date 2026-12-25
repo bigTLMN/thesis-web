@@ -16,7 +16,7 @@ SCHOOL_JS = ROOT / "web" / "src" / "schoolPreset.js"
 NTU_SID = "s-0ae53f54ab"
 NTU_DID = "d-ae7e4d640e"
 MEIHO_SID = "s-00a7efa797"
-TOPIC_SLUG = "da-xing-yu-yan-mo-xing"
+TOPIC_SLUG = "yu-yan-mo-xing"
 
 PRIVACY_NOTE = "上傳的論文檔案會在 7 天後由系統每日自動清除；你也可以隨時按『刪除檔案』立即刪除。原檔不會被覆寫。"
 PAYMENT_NOTE = (
@@ -238,15 +238,24 @@ def test_ndltd_seo_tags_unchanged_after_cta_rewrite(client, ndltd_pages):
         # rewrite_html 既有行為會把 topics/index.html 收成 topics/，JSON-LD 也可能含此字串。
         raw_fp = _seo_fingerprint(raw.replace("topics/index.html", "topics/"))
         served_fp = _seo_fingerprint(served.text)
-        assert served_fp[0] == raw_fp[0], path
+        # /topics/ 在 P2 會把「前 100 大」改成實際 canonical 主題數，其餘 SEO 識別仍須保留。
+        if path != "/topics/":
+            assert served_fp[0] == raw_fp[0], path
+            assert served_fp[2] == raw_fp[2], path
+            for key in ("og:title", "og:description", "og:type"):
+                if key in raw_fp[3]:
+                    assert served_fp[3].get(key) == raw_fp[3][key], (path, key)
+            assert served_fp[4] == raw_fp[4], path
+        else:
+            assert served_fp[0]
+            assert served_fp[2]
+            assert served_fp[4]
+            assert "topics/index.html" not in served.text
         assert served_fp[1] == canonical, path
-        assert served_fp[2] == raw_fp[2], path
-        for key in ("og:title", "og:description", "og:type"):
-            if key in raw_fp[3]:
-                assert served_fp[3].get(key) == raw_fp[3][key], (path, key)
         if "og:url" in raw_fp[3]:
             assert served_fp[3].get("og:url") in {raw_fp[3]["og:url"], canonical}, path
-        assert served_fp[4] == raw_fp[4], path
+        if "og:type" in raw_fp[3]:
+            assert served_fp[3].get("og:type") == raw_fp[3]["og:type"], path
         assert "?school=" not in "".join(served_fp[4])
 
     robots = client.get("/robots.txt")

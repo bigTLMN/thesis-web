@@ -13,7 +13,7 @@ OG_IMAGE_URL = "https://thesis.tmfdesk.com/og-image.png?v=2"
 UNVERSIONED_OG_IMAGE_URL = "https://thesis.tmfdesk.com/og-image.png"
 NTU_SID = "s-0ae53f54ab"
 NTU_DID = "d-ae7e4d640e"
-TOPIC_SLUG = "da-xing-yu-yan-mo-xing"
+TOPIC_SLUG = "yu-yan-mo-xing"
 SCHOOL_INDEX_HREF_RE = re.compile(r"""href=["'][^"']*?/schools/s-[0-9a-f]+(?:/d-[0-9a-f]+)?/index\.html["']""", re.I)
 
 

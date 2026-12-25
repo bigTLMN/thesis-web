@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import html as html_lib
+import json
 import os
 import re
 from pathlib import Path
@@ -14,6 +15,15 @@ from app.config import ROOT
 SCHOOL_RE = re.compile(r"^s-[0-9a-f]+$")
 DEPT_RE = re.compile(r"^d-[0-9a-f]+$")
 TOPIC_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+TOPIC_REDIRECTS: dict[str, str] = {
+    "sheng-cheng-shi": "/topics/sheng-cheng-shi-ren-gong-zhi-hui.html",
+    "da-xing-yu-yan-mo-xing": "/topics/yu-yan-mo-xing.html",
+    "gou-mai-yi-tu": "/topics/gou-mai-yi-yuan.html",
+    "hu-li-ren-yuan": "/topics/hu-li.html",
+    "tai-yang-neng-dian-chi": "/topics/tai-yang-neng.html",
+}
+TOPIC_DISPLAY_CASING = {"esg": "ESG", "transformer": "Transformer"}
+_DEPRECATED_SLUGS_LONGEST = tuple(sorted(TOPIC_REDIRECTS, key=len, reverse=True))
 SITEMAP_NAMES = {
     "sitemap-schools.xml",
     "sitemap-topics.xml",
@@ -96,6 +106,7 @@ _SCHOOL_HEADING_CUTOFFS = (
     "博碩士論文",
 )
 _school_name_cache: tuple[str, float, dict[str, str]] | None = None
+_topic_rank_cache: tuple[str, float, dict[str, int], int] | None = None
 
 
 def default_data_dir() -> Path:
@@ -164,7 +175,9 @@ def _topic_html_exists(slug: str) -> bool:
 def _rewrite_trends_href(url: str) -> str:
     parsed = urlparse(url)
     slug = (parse_qs(parsed.query).get("topic") or [""])[0].strip()
-    if slug and _topic_html_exists(slug):
+    if slug in TOPIC_REDIRECTS:
+        target = TOPIC_REDIRECTS[slug]
+    elif slug and _topic_html_exists(slug):
         target = f"/topics/{slug}.html"
     else:
         target = "/topics/"
@@ -357,6 +370,706 @@ def _rewrite_cta_aside(html: str, kind: str, school_id: str | None) -> str:
     return _CTA_ASIDE_RE.sub(replace_aside, html, count=1)
 
 
+def _deprecated_topic_href_re() -> re.Pattern[str]:
+    slugs = "|".join(re.escape(slug) for slug in _DEPRECATED_SLUGS_LONGEST)
+    return re.compile(
+        rf"""(href\s*=\s*["'])((?:https://thesis\.tmfdesk\.com)?(?:/topics/|\./)?)({slugs})\.html(["'])""",
+        re.I,
+    )
+
+
+_DEPRECATED_TOPIC_HREF_RE = _deprecated_topic_href_re()
+_TOPIC_SLUG_FROM_HREF_RE = re.compile(
+    r"(?:https://thesis\.tmfdesk\.com)?(?:/topics/)?([a-z0-9]+(?:-[a-z0-9]+)*)\.html",
+    re.I,
+)
+_TABLE_RE = re.compile(r"<table\b[^>]*>.*?</table>", re.I | re.S)
+_TR_RE = re.compile(r"<tr\b[^>]*>.*?</tr>", re.I | re.S)
+_TH_RE = re.compile(r"<th\b[^>]*>(.*?)</th>", re.I | re.S)
+_TD_OPEN_RE = re.compile(r"<td\b([^>]*)>", re.I)
+_THESES_UL_RE = re.compile(r'<ul class="theses">(.*?)</ul>', re.I | re.S)
+_THESES_HEADING_RE = re.compile(
+    r"(<h2\b[^>]*>)([^<]*(?:代表性論文|代表論文|最新代表論文|代表性博碩士論文（碩博混合）|"
+    r"代表性博士論文|代表性碩士論文)[^<]*)(</h2>)(\s*)(<p class=\"note\">.*?</p>)?",
+    re.I | re.S,
+)
+_CANONICAL_TOPIC_RE = re.compile(
+    r"""rel=["']canonical["']\s+href=["']https://thesis\.tmfdesk\.com/topics/([a-z0-9-]+)\.html["']""",
+    re.I,
+)
+_STATS_BLOCK_END = "<h2>112–114 學年三年篇數趨勢</h2>"
+_SITEMAP_URL_RE = re.compile(r"[ \t]*<url>.*?</url>\s*", re.S)
+_OVERVIEW_STYLE_ID = "p2-overview-style"
+_SCHOOL_FILTER_SCRIPT_RE = re.compile(
+    r"<script>\(function\(\)\{var q=document\.getElementById\('school-filter'\);.*?</script>",
+    re.S,
+)
+
+
+def _rewrite_deprecated_topic_hrefs(html: str) -> str:
+    def replace(match: re.Match[str]) -> str:
+        slug = match.group(3)
+        target = TOPIC_REDIRECTS.get(slug)
+        if not target:
+            return match.group(0)
+        original = match.group(2)
+        href = f"{SITE_ORIGIN}{target}" if original.startswith("https://") else target
+        return f"{match.group(1)}{href}{match.group(4)}"
+
+    return _DEPRECATED_TOPIC_HREF_RE.sub(replace, html)
+
+
+def _slug_from_href(href: str) -> str:
+    match = _TOPIC_SLUG_FROM_HREF_RE.search(href or "")
+    return match.group(1) if match else ""
+
+
+def _row_has_deprecated_topic(row_html: str) -> bool:
+    for href in re.findall(r"""href\s*=\s*["']([^"']+)["']""", row_html, flags=re.I):
+        if _slug_from_href(href) in TOPIC_REDIRECTS:
+            return True
+    return False
+
+
+def _filter_deprecated_topic_rows(html: str) -> str:
+    def filter_table(match: re.Match[str]) -> str:
+        table = match.group(0)
+
+        def keep_row(row_match: re.Match[str]) -> str:
+            row = row_match.group(0)
+            if "<th" in row.lower():
+                return row
+            return "" if _row_has_deprecated_topic(row) else row
+
+        return _TR_RE.sub(keep_row, table)
+
+    html = _TABLE_RE.sub(filter_table, html)
+
+    def keep_li(match: re.Match[str]) -> str:
+        item = match.group(0)
+        return "" if _row_has_deprecated_topic(item) else item
+
+    html = re.sub(r"<li\b[^>]*>.*?</li>", keep_li, html, flags=re.I | re.S)
+    return html
+
+
+def _filter_topics_sitemap(xml: str) -> str:
+    def keep(match: re.Match[str]) -> str:
+        block = match.group(0)
+        for slug in TOPIC_REDIRECTS:
+            if f"/topics/{slug}.html" in block:
+                return ""
+        return block
+
+    return _SITEMAP_URL_RE.sub(keep, xml)
+
+
+def _topic_keyword_from_html(html: str) -> str:
+    match = _H1_RE.search(html or "")
+    if not match:
+        return ""
+    text = _plain_text(match.group(1))
+    suffix = "相關博碩士論文與研究趨勢"
+    if text.endswith(suffix):
+        text = text[: -len(suffix)].strip()
+    return text
+
+
+def _canonical_topic_slug(html: str) -> str:
+    match = _CANONICAL_TOPIC_RE.search(html or "")
+    return match.group(1) if match else ""
+
+
+def _apply_display_casing_topic(html: str, slug: str) -> str:
+    display = TOPIC_DISPLAY_CASING.get(slug)
+    if not display:
+        return html
+    raw = slug
+    replacements = (
+        (f"<title>{raw}", f"<title>{display}"),
+        (f"<h1>{raw}", f"<h1>{display}"),
+        (f'aria-current="page">{raw}</li>', f'aria-current="page">{display}</li>'),
+        (f"「{raw}」", f"「{display}」"),
+        (f'aria-label="{raw} ', f'aria-label="{display} '),
+        (f"<title>{raw} ", f"<title>{display} "),
+    )
+    for old, new in replacements:
+        html = html.replace(old, new)
+    return html
+
+
+def _apply_display_casing_topics_index(html: str) -> str:
+    html = html.replace(">esg</a>", ">ESG</a>")
+    html = html.replace(">transformer</a>", ">Transformer</a>")
+    return html
+
+
+def canonical_topic_rank_map() -> tuple[dict[str, int], int]:
+    global _topic_rank_cache
+    root = _resolved_root()
+    if root is None:
+        return {}, 0
+    index_path = root / "topics" / "index.html"
+    try:
+        stamp = index_path.stat().st_mtime if index_path.is_file() else 0.0
+    except OSError:
+        stamp = 0.0
+    key = str(root)
+    cached = _topic_rank_cache
+    if cached and cached[0] == key and cached[1] == stamp:
+        return cached[2], cached[3]
+    ranks: dict[str, int] = {}
+    if index_path.is_file():
+        try:
+            index_html = _filter_deprecated_topic_rows(index_path.read_text(encoding="utf-8"))
+        except OSError:
+            index_html = ""
+        tables = _TABLE_RE.findall(index_html)
+        if len(tables) >= 2:
+            rank = 0
+            for row in _TR_RE.findall(tables[1]):
+                if "<th" in row.lower() or "<td" not in row.lower():
+                    continue
+                slug = ""
+                for href in re.findall(r"""href\s*=\s*["']([^"']+)["']""", row, flags=re.I):
+                    slug = _slug_from_href(href)
+                    if slug:
+                        break
+                if not slug or slug in TOPIC_REDIRECTS:
+                    continue
+                rank += 1
+                ranks[slug] = rank
+    total = len(ranks)
+    _topic_rank_cache = (key, stamp, ranks, total)
+    return ranks, total
+
+
+def _apply_canonical_topic_rank(html: str, slug: str) -> str:
+    ranks, total = canonical_topic_rank_map()
+    rank = ranks.get(slug)
+    if rank and total:
+        html = re.sub(
+            r"<b>#\d+</b><span>熱門主題排名（共 \d+）</span>",
+            f"<b>#{rank}</b><span>熱門主題排名（共 {total}）</span>",
+            html,
+            count=1,
+        )
+        html = re.sub(r"三年總量第 \d+ 名", f"三年總量第 {rank} 名", html, count=1)
+        return html
+    if total:
+        html = html.replace("熱門主題排名（共 100）", f"熱門主題排名（共 {total}）")
+    return html
+
+
+def _rewrite_topic_page(html: str) -> str:
+    slug = _canonical_topic_slug(html)
+    html = _apply_display_casing_topic(html, slug)
+    html = html.replace("<span>三年合計篇數</span>", "<span>三年合計（題名包含）</span>")
+    html = _apply_canonical_topic_rank(html, slug)
+    keyword = _topic_keyword_from_html(html) or TOPIC_DISPLAY_CASING.get(slug, slug)
+    note = (
+        '<p class="note topic-methodology">統計口徑說明：本頁所稱「相關論文」與「題名包含」採同一定義，'
+        f"均以 112–114 學年國家圖書館開放資料中論文題名包含「{html_lib.escape(keyword)}」之篇數計算。</p>"
+    )
+    if "topic-methodology" not in html and _STATS_BLOCK_END in html:
+        html = html.replace(_STATS_BLOCK_END, note + _STATS_BLOCK_END, 1)
+    return html
+
+
+def _count_thesis_degrees(ul_inner: str) -> tuple[int, int]:
+    phd = len(re.findall(r"・博士・", ul_inner or ""))
+    master = len(re.findall(r"・碩士・", ul_inner or ""))
+    return phd, master
+
+
+def _honest_theses_copy(phd: int, master: int) -> tuple[str, str] | None:
+    if phd > 0 and master > 0:
+        return (
+            "代表性博碩士論文（碩博混合）",
+            f"本清單為碩博混合精選（博士 {phd} 篇、碩士 {master} 篇），優先列出最新學年論文，點題名可前往國家圖書館原始論文頁面。",
+        )
+    if phd > 0:
+        return (
+            "代表性博士論文",
+            f"本清單依最新學年列出博士論文（共 {phd} 篇），點題名可前往國家圖書館原始論文頁面。",
+        )
+    if master > 0:
+        return (
+            "代表性碩士論文",
+            f"本清單依最新學年列出碩士論文（共 {master} 篇），點題名可前往國家圖書館原始論文頁面。",
+        )
+    return None
+
+
+def _rewrite_honest_theses_headings(html: str) -> str:
+    ul_match = _THESES_UL_RE.search(html)
+    if not ul_match:
+        return html
+    copy = _honest_theses_copy(*_count_thesis_degrees(ul_match.group(1)))
+    if copy is None:
+        return html
+    heading, note = copy
+
+    def replace(match: re.Match[str]) -> str:
+        updated = f"{match.group(1)}{heading}{match.group(3)}"
+        spacer = match.group(4) or ""
+        existing_note = match.group(5)
+        if existing_note:
+            return f'{updated}{spacer}<p class="note">{note}</p>'
+        return f"{updated}{spacer}"
+
+    html = _THESES_HEADING_RE.sub(replace, html, count=1)
+    html = re.sub(
+        r'(<ul class="theses">.*?</ul>\s*)<p class="note">.*?</p>',
+        rf'\1<p class="note">{note}</p>',
+        html,
+        count=1,
+        flags=re.I | re.S,
+    )
+    return html
+
+
+def _parse_growth(value: str) -> str:
+    text = _plain_text(value)
+    return text
+
+
+def _annotate_table_labels(table_html: str, labels: list[str] | None = None) -> str:
+    if 'class="overview-cards-table"' not in table_html and "overview-cards-table" not in table_html:
+        table_html = re.sub(r"<table\b", '<table class="overview-cards-table"', table_html, count=1, flags=re.I)
+    header_labels = labels
+    if header_labels is None:
+        header_labels = [_plain_text(item) for item in _TH_RE.findall(table_html)]
+
+    def annotate_row(match: re.Match[str]) -> str:
+        row = match.group(0)
+        if "<th" in row.lower() or "data-label=" in row:
+            return row
+        index = {"i": 0}
+
+        def add_label(td_match: re.Match[str]) -> str:
+            attrs = td_match.group(1) or ""
+            label = header_labels[index["i"]] if index["i"] < len(header_labels) else ""
+            index["i"] += 1
+            if "data-label=" in attrs:
+                return td_match.group(0)
+            return f'<td{attrs} data-label="{html_lib.escape(label, quote=True)}">'
+
+        return _TD_OPEN_RE.sub(add_label, row)
+
+    return _TR_RE.sub(annotate_row, table_html)
+
+
+def _main_topic_row_attrs(row: str, rank: int) -> str:
+    if "data-rank=" in row:
+        if rank > 20 and "is-collapsed" not in row:
+            return re.sub(r"<tr\b", '<tr class="topic-extra-row is-collapsed"', row, count=1, flags=re.I)
+        return row
+    hrefs = re.findall(r"""href\s*=\s*["']([^"']+)["']""", row, flags=re.I)
+    topic = ""
+    link = re.search(r"<a\b[^>]*>(.*?)</a>", row, re.I | re.S)
+    if link:
+        topic = _plain_text(link.group(1))
+    cells = re.findall(r"<td\b[^>]*>(.*?)</td>", row, re.I | re.S)
+    growth = _parse_growth(cells[-1]) if cells else ""
+    classes = []
+    if rank > 20:
+        classes.append("topic-extra-row")
+        classes.append("is-collapsed")
+    class_attr = f' class="{" ".join(classes)}"' if classes else ""
+    attrs = (
+        f'{class_attr} data-topic="{html_lib.escape(topic, quote=True)}"'
+        f' data-growth="{html_lib.escape(growth, quote=True)}"'
+        f' data-rank="{rank}"'
+    )
+    return re.sub(r"<tr\b", f"<tr{attrs}", row, count=1, flags=re.I)
+
+
+def _enhance_topics_tables(html: str) -> str:
+    tables = list(_TABLE_RE.finditer(html))
+    if len(tables) < 2:
+        return html
+    rising = _annotate_table_labels(tables[0].group(0))
+    main = tables[1].group(0)
+    rank = {"n": 0}
+
+    def rewrite_main_row(match: re.Match[str]) -> str:
+        row = match.group(0)
+        if "<th" in row.lower():
+            return row
+        rank["n"] += 1
+        return _main_topic_row_attrs(row, rank["n"])
+
+    main = _TR_RE.sub(rewrite_main_row, main)
+    main = _annotate_table_labels(main)
+    html = html[: tables[0].start()] + rising + html[tables[0].end() : tables[1].start()] + main + html[tables[1].end() :]
+    return html
+
+
+def _count_main_topic_rows(html: str) -> int:
+    tables = _TABLE_RE.findall(html)
+    if len(tables) < 2:
+        return 0
+    return sum(1 for row in _TR_RE.findall(tables[1]) if "<td" in row.lower())
+
+
+_JSON_LD_SCRIPT_RE = re.compile(
+    r'(<script\b[^>]*\btype\s*=\s*["\']application/ld\+json["\'][^>]*>)(.*?)(</script>)',
+    re.I | re.S,
+)
+
+
+def _json_ld_target_slug(entry: object) -> str:
+    if not isinstance(entry, dict):
+        return ""
+    for key in ("url", "item"):
+        value = entry.get(key)
+        if isinstance(value, dict):
+            value = value.get("url") or value.get("@id") or ""
+        slug = _slug_from_href(str(value or ""))
+        if slug:
+            return slug
+    return ""
+
+
+def _normalize_json_ld_item_name(entry: dict, slug: str) -> None:
+    name = entry.get("name")
+    display = TOPIC_DISPLAY_CASING.get(slug)
+    if display:
+        entry["name"] = display
+        return
+    if isinstance(name, str):
+        mapped = TOPIC_DISPLAY_CASING.get(name) or TOPIC_DISPLAY_CASING.get(name.lower())
+        if mapped:
+            entry["name"] = mapped
+
+
+def _rewrite_topics_item_list(node: object) -> None:
+    if isinstance(node, dict):
+        elements = node.get("itemListElement")
+        if node.get("@type") == "ItemList" and isinstance(elements, list):
+            filtered: list[object] = []
+            for entry in elements:
+                slug = _json_ld_target_slug(entry)
+                if slug in TOPIC_REDIRECTS:
+                    continue
+                if isinstance(entry, dict):
+                    _normalize_json_ld_item_name(entry, slug)
+                filtered.append(entry)
+            for index, entry in enumerate(filtered, start=1):
+                if isinstance(entry, dict):
+                    entry["position"] = index
+            node["itemListElement"] = filtered
+            node["numberOfItems"] = len(filtered)
+        for value in node.values():
+            _rewrite_topics_item_list(value)
+        return
+    if isinstance(node, list):
+        for item in node:
+            _rewrite_topics_item_list(item)
+
+
+def _rewrite_topics_json_ld(html: str) -> str:
+    def replace(match: re.Match[str]) -> str:
+        raw = match.group(2)
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError:
+            return match.group(0)
+        _rewrite_topics_item_list(data)
+        serialized = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+        return f"{match.group(1)}{serialized}{match.group(3)}"
+
+    return _JSON_LD_SCRIPT_RE.sub(replace, html)
+
+
+def _update_topics_index_counts(html: str, count: int) -> str:
+    html = html.replace("前 100 大熱門研究主題", f"共 {count} 個熱門研究主題")
+    html = html.replace("前 100 大", f"共 {count} 個")
+    html = html.replace("熱門主題排名（共 100）", f"熱門主題排名（共 {count}）")
+    html = _rewrite_topics_json_ld(html)
+    return html
+
+
+def _topics_filter_bar(count: int) -> str:
+    shown = min(20, count)
+    return (
+        '<div class="topic-filter-bar" id="topic-filter-bar">'
+        '<input type="search" id="topic-search" placeholder="搜尋研究主題關鍵字…" aria-label="搜尋研究主題">'
+        '<div class="topic-trend-filters" role="group" aria-label="趨勢篩選">'
+        '<button type="button" class="trend-pill is-active" data-trend="all">全部</button>'
+        '<button type="button" class="trend-pill" data-trend="up">成長中 (+)</button>'
+        '<button type="button" class="trend-pill" data-trend="fast">快速上升 (≥+20%)</button>'
+        '<button type="button" class="trend-pill" data-trend="down">下降 (-)</button>'
+        "</div>"
+        f'<p id="topic-filter-status" class="note">顯示前 {shown} / 共 {count} 個熱門主題</p>'
+        "</div>"
+    )
+
+
+def _topics_toggle_button(count: int) -> str:
+    return (
+        f'<p class="topic-toggle-wrap"><button type="button" id="topic-toggle-all" class="btn-secondary">'
+        f"顯示全部（共 {count} 個主題）</button></p>"
+    )
+
+
+def _inject_topics_controls(html: str, count: int) -> str:
+    if 'id="topic-search"' in html:
+        return html
+    tables = list(_TABLE_RE.finditer(html))
+    if len(tables) < 2:
+        return html
+    main_start = tables[1].start()
+    wrap_start = html.rfind('<div class="tablewrap">', 0, main_start)
+    insert_at = wrap_start if wrap_start != -1 else main_start
+    html = html[:insert_at] + _topics_filter_bar(count) + html[insert_at:]
+    tables = list(_TABLE_RE.finditer(html))
+    main_end = tables[1].end()
+    wrap_end = html.find("</div>", main_end)
+    after = wrap_end + len("</div>") if wrap_end != -1 else main_end
+    html = html[:after] + _topics_toggle_button(count) + html[after:]
+    return html
+
+
+_OVERVIEW_CSS = """
+<style id="p2-overview-style">
+*{box-sizing:border-box}
+.topic-filter-bar,.school-toggle-wrap,.topic-toggle-wrap{margin:12px 0}
+#topic-search,#school-filter{width:100%;max-width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:1rem}
+.topic-trend-filters{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.trend-pill,.btn-secondary{border:1px solid #cbd5e1;background:#fff;color:#1f2933;border-radius:999px;padding:6px 12px;cursor:pointer}
+.trend-pill.is-active,.btn-secondary:hover{background:#e8f0fa;border-color:#0b5cad}
+.is-collapsed{display:none !important}
+@media (max-width: 640px){
+html,body{overflow-x:hidden}
+.overview-cards-table{width:100%;border:0}
+.overview-cards-table thead{display:none}
+.overview-cards-table tbody{display:grid;gap:10px}
+.overview-cards-table tr{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;background:#fff;border:1px solid #e1e6eb;border-radius:10px;padding:12px 14px}
+.overview-cards-table td{border:0;padding:0;text-align:left}
+.overview-cards-table td:first-child{grid-column:1 / -1;text-align:left;font-size:1.02rem;font-weight:700;border-bottom:1px solid #eef3f8;padding:0 0 6px}
+.overview-cards-table td:not(:first-child)::before{content:attr(data-label);display:block;font-size:.75rem;color:#52606d;font-weight:500}
+.tablewrap{overflow-x:hidden}
+}
+</style>
+""".strip()
+
+
+_TOPICS_JS = """
+<script id="p2-topics-js">
+(function(){
+  var search=document.getElementById('topic-search');
+  var status=document.getElementById('topic-filter-status');
+  var toggle=document.getElementById('topic-toggle-all');
+  var tables=document.querySelectorAll('table.overview-cards-table');
+  var table=tables.length>1?tables[1]:null;
+  if(!search||!table)return;
+  var rows=[].slice.call(table.querySelectorAll('tbody tr'));
+  var pills=[].slice.call(document.querySelectorAll('[data-trend]'));
+  var trend='all';
+  var expanded=false;
+  var total=rows.length;
+  function growthValue(tr){
+    var raw=(tr.getAttribute('data-growth')||'').replace('%','');
+    var n=parseFloat(raw);
+    return isNaN(n)?0:n;
+  }
+  function matchesTrend(tr){
+    var g=tr.getAttribute('data-growth')||'';
+    if(trend==='up') return g.charAt(0)==='+';
+    if(trend==='down') return g.charAt(0)==='-';
+    if(trend==='fast') return g.charAt(0)==='+' && growthValue(tr)>=20;
+    return true;
+  }
+  function apply(){
+    var q=(search.value||'').trim().toLowerCase();
+    var filtering=!!q || trend!=='all';
+    var shown=0;
+    rows.forEach(function(tr){
+      var rank=parseInt(tr.getAttribute('data-rank')||'0',10);
+      var topic=(tr.getAttribute('data-topic')||'').toLowerCase();
+      var ok=matchesTrend(tr) && (!q || topic.indexOf(q)!==-1);
+      if(!filtering){
+        ok = expanded || rank<=20;
+      }
+      tr.classList.toggle('is-collapsed', !ok);
+      if(ok) shown++;
+    });
+    if(status){
+      if(filtering) status.textContent='顯示 '+shown+' / 共 '+total+' 個熱門主題';
+      else if(expanded) status.textContent='顯示全部 / 共 '+total+' 個熱門主題';
+      else status.textContent='顯示前 '+Math.min(20,total)+' / 共 '+total+' 個熱門主題';
+    }
+    if(toggle){
+      toggle.textContent=(expanded && !filtering)?'收合回 Top 20':('顯示全部（共 '+total+' 個主題）');
+      toggle.hidden=filtering;
+    }
+    pills.forEach(function(btn){btn.classList.toggle('is-active', btn.getAttribute('data-trend')===trend);});
+  }
+  search.addEventListener('input', apply);
+  pills.forEach(function(btn){btn.addEventListener('click', function(){trend=btn.getAttribute('data-trend')||'all'; apply();});});
+  if(toggle){
+    toggle.addEventListener('click', function(){
+      if((search.value||'').trim() || trend!=='all') return;
+      expanded=!expanded;
+      apply();
+    });
+  }
+  apply();
+})();
+</script>
+""".strip()
+
+
+_SCHOOLS_JS = """
+<script id="p2-schools-js">
+(function(){
+  var q=document.getElementById('school-filter');
+  var list=document.getElementById('school-list');
+  if(!list)return;
+  var items=[].slice.call(list.querySelectorAll('li'));
+  var cnt=document.getElementById('filter-count');
+  var expanded=false;
+  function norm(s){return (s||'').toLowerCase().replace(/台/g,'臺').replace(/\\s+/g,'');}
+  function countOf(li){
+    var text=((li.querySelector('.c')||{}).textContent)||'';
+    var n=parseInt(text.replace(/[^\\d]/g,''),10);
+    return isNaN(n)?0:n;
+  }
+  var ranked=items.slice().sort(function(a,b){return countOf(b)-countOf(a);});
+  var top=ranked.slice(0,20);
+  function isTop(li){return top.indexOf(li)!==-1;}
+  var toggle=document.getElementById('school-toggle-all');
+  if(!toggle){
+    toggle=document.createElement('button');
+    toggle.type='button';
+    toggle.id='school-toggle-all';
+    toggle.className='btn-secondary';
+    toggle.textContent='顯示全部（共 '+items.length+' 所）';
+    var wrap=document.createElement('p');
+    wrap.className='school-toggle-wrap';
+    wrap.appendChild(toggle);
+    list.parentNode.insertBefore(wrap, list.nextSibling);
+  }
+  function apply(){
+    var v=norm(q?q.value:'');
+    var searching=!!v;
+    var n=0;
+    items.forEach(function(li){
+      var nameOk=!v || norm(li.getAttribute('data-name')).indexOf(v)!==-1;
+      var visible=searching ? nameOk : (expanded || isTop(li));
+      li.classList.toggle('is-collapsed', !visible);
+      li.hidden=!visible;
+      if(visible) n++;
+    });
+    if(cnt) cnt.textContent=searching?('符合 '+n+' 所學校'):'';
+    if(toggle){
+      toggle.hidden=searching;
+      toggle.textContent=(expanded && !searching)?'收合回 Top 20':('顯示全部（共 '+items.length+' 所）');
+    }
+  }
+  if(q) q.addEventListener('input', apply);
+  toggle.addEventListener('click', function(){
+    if(q && norm(q.value)) return;
+    expanded=!expanded;
+    apply();
+  });
+  apply();
+})();
+</script>
+""".strip()
+
+
+def _inject_head_style(html: str) -> str:
+    if _OVERVIEW_STYLE_ID in html:
+        return html
+    if "</head>" in html:
+        return html.replace("</head>", _OVERVIEW_CSS + "</head>", 1)
+    if "</HEAD>" in html:
+        return html.replace("</HEAD>", _OVERVIEW_CSS + "</HEAD>", 1)
+    return _OVERVIEW_CSS + html
+
+
+def _inject_body_script(html: str, script: str, marker: str) -> str:
+    if marker in html:
+        return html
+    if "</body>" in html:
+        return html.replace("</body>", script + "</body>", 1)
+    if "</BODY>" in html:
+        return html.replace("</BODY>", script + "</BODY>", 1)
+    return html + script
+
+
+_TOPICS_ALL_LIST_RE = re.compile(
+    r'(<h2\b[^>]*>\s*主題專頁一覽\s*</h2>\s*)'
+    r'(<(?:ul|ol)\b[^>]*\bclass\s*=\s*["\'][^"\']*\btopics\b[^"\']*["\'][^>]*>.*?</(?:ul|ol)>)',
+    re.I | re.S,
+)
+
+
+def _collapse_topics_quick_index(html: str, count: int) -> str:
+    if "topics-all-details" in html:
+        return html
+
+    def keep_canonical_item(match: re.Match[str]) -> str:
+        item = match.group(0)
+        return "" if _row_has_deprecated_topic(item) else item
+
+    def wrap(match: re.Match[str]) -> str:
+        listing = re.sub(r"<li\b[^>]*>.*?</li>", keep_canonical_item, match.group(2), flags=re.I | re.S)
+        return (
+            f"{match.group(1)}"
+            f'<details class="topics-all-details">'
+            f"<summary>展開全部 {count} 個主題專頁快速索引</summary>"
+            f"{listing}</details>"
+        )
+
+    return _TOPICS_ALL_LIST_RE.sub(wrap, html, count=1)
+
+
+def _rewrite_topics_overview(html: str) -> str:
+    html = _filter_deprecated_topic_rows(html)
+    html = _apply_display_casing_topics_index(html)
+    count = _count_main_topic_rows(html)
+    html = _update_topics_index_counts(html, count)
+    html = _enhance_topics_tables(html)
+    html = _inject_topics_controls(html, count)
+    html = _collapse_topics_quick_index(html, count)
+    html = _inject_head_style(html)
+    html = _inject_body_script(html, _TOPICS_JS, "p2-topics-js")
+    return html
+
+
+def _annotate_school_table(html: str) -> str:
+    match = _TABLE_RE.search(html)
+    if not match:
+        return html
+    table = _annotate_table_labels(match.group(0), labels=["排名", "學校", "論文數"])
+    return html[: match.start()] + table + html[match.end() :]
+
+
+def _rewrite_schools_overview(html: str) -> str:
+    html = _annotate_school_table(html)
+    html = _inject_head_style(html)
+    if 'id="school-toggle-all"' not in html:
+        button = (
+            '<p class="school-toggle-wrap"><button type="button" id="school-toggle-all" class="btn-secondary">'
+            "顯示全部（共 143 所）</button></p>"
+        )
+        html = html.replace("</ul></section>", "</ul>" + button + "</section>", 1)
+        # 收合回 Top 20 由前端切換文字；靜態 HTML 仍保留全部 143 所連結。
+        if "收合回 Top 20" not in html:
+            html = html.replace(
+                "顯示全部（共 143 所）</button>",
+                "顯示全部（共 143 所）</button><!-- 收合回 Top 20 -->",
+                1,
+            )
+    html = _SCHOOL_FILTER_SCRIPT_RE.sub(lambda _match: _SCHOOLS_JS, html, count=1)
+    html = _inject_body_script(html, _SCHOOLS_JS, "p2-schools-js")
+    return html
+
+
 def rewrite_html(html: str, kind: str, school_id: str | None = None) -> str:
     for old in _CSS_HREFS:
         html = html.replace(old, f'href="{CSS_HREF}"')
@@ -370,8 +1083,19 @@ def rewrite_html(html: str, kind: str, school_id: str | None = None) -> str:
     html = html.replace("topics/index.html", "topics/")
     html = _rewrite_school_index_hrefs(html)
     html = _TRENDS_HREF_RE.sub(lambda match: f"href={match.group(1)}{_rewrite_trends_href(match.group(2))}{match.group(1)}", html)
+    if kind == "topics":
+        html = _filter_deprecated_topic_rows(html)
+    html = _rewrite_deprecated_topic_hrefs(html)
     html = _rewrite_share_image_urls(html)
     html = _ensure_share_head_tags(html)
+    if kind == "topic":
+        html = _rewrite_topic_page(html)
+    elif kind == "topics":
+        html = _rewrite_topics_overview(html)
+    elif kind == "overview":
+        html = _rewrite_schools_overview(html)
+    if kind in {"topic", "school", "department"}:
+        html = _rewrite_honest_theses_headings(html)
     if "免費" not in html or "格式健檢" not in html:
         cta = (
             '<aside class="cta" aria-label="免費論文格式健檢">'
@@ -496,6 +1220,8 @@ def register_page_routes(app: FastAPI) -> None:
     def topic_page(slug: str) -> Response:
         if slug == "index" or not TOPIC_RE.fullmatch(slug) or len(slug) > 80:
             raise _not_found()
+        if slug in TOPIC_REDIRECTS:
+            return RedirectResponse(url=TOPIC_REDIRECTS[slug], status_code=301)
         return _serve_html("topic", "topics", f"{slug}.html")
 
     @app.api_route("/sitemap-schools.xml", methods=["GET", "HEAD"])
@@ -512,4 +1238,6 @@ def register_page_routes(app: FastAPI) -> None:
         if path is None:
             raise _not_found()
         xml = path.read_text(encoding="utf-8").replace("topics/index.html", "topics/")
+        if name == "sitemap-topics.xml":
+            xml = _filter_topics_sitemap(xml)
         return Response(content=xml.encode("utf-8"), media_type=XML_TYPE)

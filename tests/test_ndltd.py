@@ -22,7 +22,72 @@ FIXTURE_PAGES = Path(__file__).resolve().parent / "fixtures" / "ndltd_seo_pages"
 NTU_SID = "s-0ae53f54ab"
 NTU_DID = "d-ae7e4d640e"
 NCKU_SID = "s-3e8543a46f"
-TOPIC_SLUG = "da-xing-yu-yan-mo-xing"
+TOPIC_SLUG = "yu-yan-mo-xing"
+_TOPIC_REDIRECT_TARGETS = {
+    "sheng-cheng-shi": "sheng-cheng-shi-ren-gong-zhi-hui",
+    "da-xing-yu-yan-mo-xing": "yu-yan-mo-xing",
+    "gou-mai-yi-tu": "gou-mai-yi-yuan",
+    "hu-li-ren-yuan": "hu-li",
+    "tai-yang-neng-dian-chi": "tai-yang-neng",
+}
+_TOPIC_HREF_RE = re.compile(r"""href\s*=\s*["']([^"']+)["']""", re.I)
+_TOPIC_SLUG_RE = re.compile(
+    r"(?:https://thesis\.tmfdesk\.com)?(?:/topics/)?([a-z0-9]+(?:-[a-z0-9]+)*)\.html",
+    re.I,
+)
+_TOPIC_TITLES = {
+    "yu-yan-mo-xing": "語言模型",
+    "gou-mai-yi-yuan": "購買意願",
+    "hu-li": "護理",
+    "tai-yang-neng": "太陽能",
+    "sheng-cheng-shi-ren-gong-zhi-hui": "生成式人工智慧",
+}
+REPO_TOPIC_PAGES = Path(__file__).resolve().parent.parent / "seo_pages" / "topics"
+
+
+def _minimal_topic_html(slug: str) -> str:
+    title = _TOPIC_TITLES.get(slug, slug)
+    canonical = f"https://thesis.tmfdesk.com/topics/{slug}.html"
+    return (
+        '<html lang="zh-Hant"><head><meta charset="utf-8">'
+        f"<title>{title} 主題</title><meta name=\"description\" content=\"{title} 主題說明\">"
+        f'<link rel="canonical" href="{canonical}">'
+        '<script type="application/ld+json">{"@context":"https://schema.org"}</script>'
+        '</head><body><aside class="cta">免費論文格式健檢</aside>'
+        "<p>政府資料開放授權條款第 1 版</p>"
+        f"<h1>{title}</h1><a href=\"index.html\">主題總覽</a>"
+        f'<a href="https://thesis.tmfdesk.com/trends/?topic={slug}">本主題趨勢</a>'
+        "</body></html>"
+    )
+
+
+def _ensure_referenced_topic_pages(dest: Path) -> None:
+    topics_dir = dest / "topics"
+    topics_dir.mkdir(parents=True, exist_ok=True)
+    needed = {TOPIC_SLUG}
+    html_files = list(dest.rglob("*.html"))
+    for path in html_files:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        for href in _TOPIC_HREF_RE.findall(text):
+            match = _TOPIC_SLUG_RE.search(href)
+            if not match:
+                continue
+            slug = match.group(1)
+            if slug == "index":
+                continue
+            needed.add(_TOPIC_REDIRECT_TARGETS.get(slug, slug))
+    for slug in needed:
+        path = topics_dir / f"{slug}.html"
+        if path.is_file():
+            continue
+        repo_src = REPO_TOPIC_PAGES / f"{slug}.html"
+        if repo_src.is_file():
+            shutil.copy2(repo_src, path)
+            continue
+        path.write_text(_minimal_topic_html(slug), encoding="utf-8")
 
 
 def _copy_pages(dest: Path) -> Path:
@@ -32,6 +97,7 @@ def _copy_pages(dest: Path) -> Path:
         if dest.exists():
             shutil.rmtree(dest)
         shutil.copytree(source, dest)
+        _ensure_referenced_topic_pages(dest)
         return dest
     (dest / "assets").mkdir(exist_ok=True)
     (dest / "assets" / "style.css").write_text("body{color:#1d4e89}", encoding="utf-8")
@@ -44,6 +110,17 @@ def _copy_pages(dest: Path) -> Path:
         "<p>政府資料開放授權條款第 1 版</p></body></html>",
         encoding="utf-8",
     )
+    (dest / "topics").mkdir(exist_ok=True)
+    (dest / "topics" / "index.html").write_text(
+        '<html><head><title>研究主題總覽</title><meta name="description" content="研究主題總覽說明">'
+        '<link rel="canonical" href="https://thesis.tmfdesk.com/topics/">'
+        '<script type="application/ld+json">{}</script></head>'
+        '<body><aside class="cta">免費論文格式健檢</aside>'
+        "<p>政府資料開放授權條款第 1 版</p><h1>研究主題</h1>"
+        f'<a href="{TOPIC_SLUG}.html">語言模型</a></body></html>',
+        encoding="utf-8",
+    )
+    _ensure_referenced_topic_pages(dest)
     return dest
 
 
@@ -166,9 +243,49 @@ def test_topics_pages(client, ndltd_pages):
     assert "主題" in index.text or "研究" in index.text
     topic = client.get(f"/topics/{TOPIC_SLUG}.html")
     assert topic.status_code == 200
-    assert "大型語言模型" in topic.text or TOPIC_SLUG in topic.text
+    assert "語言模型" in topic.text or TOPIC_SLUG in topic.text
     assert "application/ld+json" in topic.text
     assert 'rel="canonical"' in topic.text
+
+
+def test_copy_pages_fallback_creates_canonical_topic_html(tmp_path, monkeypatch):
+    monkeypatch.setattr("tests.test_ndltd.PIPELINE_PAGES", tmp_path / "missing-pipeline-pages")
+    dest = tmp_path / "seo_pages"
+    copied = _copy_pages(dest)
+    topic = copied / "topics" / f"{TOPIC_SLUG}.html"
+    assert topic.is_file()
+    html = topic.read_text(encoding="utf-8")
+    assert "語言模型" in html or TOPIC_SLUG in html
+    assert f"https://thesis.tmfdesk.com/topics/{TOPIC_SLUG}.html" in html
+    referenced = set()
+    href_re = re.compile(r"""href\s*=\s*["']([^"']+)["']""", re.I)
+    slug_re = re.compile(
+        r"(?:https://thesis\.tmfdesk\.com)?(?:/topics/)?([a-z0-9]+(?:-[a-z0-9]+)*)\.html",
+        re.I,
+    )
+    redirects = {
+        "sheng-cheng-shi": "sheng-cheng-shi-ren-gong-zhi-hui",
+        "da-xing-yu-yan-mo-xing": "yu-yan-mo-xing",
+        "gou-mai-yi-tu": "gou-mai-yi-yuan",
+        "hu-li-ren-yuan": "hu-li",
+        "tai-yang-neng-dian-chi": "tai-yang-neng",
+    }
+    for path in copied.rglob("*.html"):
+        for href in href_re.findall(path.read_text(encoding="utf-8")):
+            match = slug_re.search(href)
+            if not match:
+                continue
+            slug = match.group(1)
+            if slug == "index":
+                continue
+            referenced.add(redirects.get(slug, slug))
+    referenced.add(TOPIC_SLUG)
+    missing = [
+        slug
+        for slug in sorted(referenced)
+        if not (copied / "topics" / f"{slug}.html").is_file()
+    ]
+    assert missing == []
 
 
 def test_css_served_without_clobbering_vite_assets(client, ndltd_pages):
