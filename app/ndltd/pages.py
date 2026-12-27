@@ -13,6 +13,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
 
 from app.config import ROOT
+from app.seo import conditional_public_response
 
 SCHOOL_RE = re.compile(r"^s-[0-9a-f]+$")
 DEPT_RE = re.compile(r"^d-[0-9a-f]+$")
@@ -36,6 +37,18 @@ SITE_ORIGIN = "https://thesis.tmfdesk.com"
 HTML_TYPE = "text/html; charset=utf-8"
 XML_TYPE = "application/xml; charset=utf-8"
 CSS_TYPE = "text/css; charset=utf-8"
+_PUBLIC_HTML_CACHE = "public, max-age=60, s-maxage=300, stale-while-revalidate=60"
+_PUBLIC_CSS_CACHE = "public, max-age=3600"
+_PUBLIC_SITEMAP_CACHE = "public, max-age=300, s-maxage=3600"
+_PRODUCT_INTERNAL_LINKS = (
+    '<nav id="product-internal-links" aria-label="產品導覽">'
+    '<a href="/guide">使用說明</a>'
+    '<a href="/pricing">價格與訂單</a>'
+    '<a href="/#upload">免費健檢</a>'
+    "</nav>"
+)
+_FOOTER_CLOSE_RE = re.compile(r"</footer\s*>", re.I)
+_BODY_CLOSE_RE = re.compile(r"</body\s*>", re.I)
 _TRENDS_HREF_RE = re.compile(
     r"""href=(["'])((?:https?://thesis\.tmfdesk\.com)?/trends(?:/)?(?:\?[^"']*)?)\1""",
     re.I,
@@ -1146,6 +1159,16 @@ def _rewrite_schools_overview(html: str) -> str:
     return html
 
 
+def _inject_product_internal_links(html: str) -> str:
+    if 'id="product-internal-links"' in html:
+        return html
+    if _FOOTER_CLOSE_RE.search(html):
+        return _FOOTER_CLOSE_RE.sub(_PRODUCT_INTERNAL_LINKS + "</footer>", html, count=1)
+    if _BODY_CLOSE_RE.search(html):
+        return _BODY_CLOSE_RE.sub(_PRODUCT_INTERNAL_LINKS + "</body>", html, count=1)
+    return html + _PRODUCT_INTERNAL_LINKS
+
+
 def rewrite_html(html: str, kind: str, school_id: str | None = None) -> str:
     for old in _CSS_HREFS:
         html = html.replace(old, f'href="{CSS_HREF}"')
@@ -1187,28 +1210,32 @@ def rewrite_html(html: str, kind: str, school_id: str | None = None) -> str:
     try:
         html = _rewrite_cta_aside(html, kind, school_id)
     except Exception:
+        pass
+    try:
+        html = _inject_product_internal_links(html)
+    except Exception:
         return html
     return html
 
 
-def _html_response(path: Path, kind: str, school_id: str | None = None) -> Response:
+def _html_response(request: Request, path: Path, kind: str, school_id: str | None = None) -> Response:
     html = path.read_text(encoding="utf-8")
     body = rewrite_html(html, kind, school_id=school_id)
-    return Response(content=body, media_type=HTML_TYPE)
+    return conditional_public_response(request, body, HTML_TYPE, _PUBLIC_HTML_CACHE)
 
 
 def _not_found() -> HTTPException:
     return HTTPException(status_code=404, detail="找不到頁面")
 
 
-def _serve_html(kind: str, *parts: str, school_id: str | None = None) -> Response:
+def _serve_html(request: Request, kind: str, *parts: str, school_id: str | None = None) -> Response:
     root = _resolved_root()
     if root is None:
         raise _not_found()
     path = safe_file(root, *parts)
     if path is None:
         raise _not_found()
-    return _html_response(path, kind, school_id=school_id)
+    return _html_response(request, path, kind, school_id=school_id)
 
 
 def _require_page(*parts: str) -> None:
@@ -1227,18 +1254,18 @@ def register_page_routes(app: FastAPI) -> None:
         return RedirectResponse(url="/schools/", status_code=301)
 
     @app.api_route("/schools/", methods=["GET", "HEAD"])
-    def schools_index() -> Response:
-        return _serve_html("overview", "index.html")
+    def schools_index(request: Request) -> Response:
+        return _serve_html(request, "overview", "index.html")
 
     @app.api_route("/schools/assets/style.css", methods=["GET", "HEAD"])
-    def schools_css() -> Response:
+    def schools_css(request: Request) -> Response:
         root = _resolved_root()
         if root is None:
             raise _not_found()
         path = safe_file(root, "assets", "style.css")
         if path is None:
             raise _not_found()
-        return Response(content=path.read_bytes(), media_type=CSS_TYPE)
+        return conditional_public_response(request, path.read_bytes(), CSS_TYPE, _PUBLIC_CSS_CACHE)
 
     @app.api_route("/schools/{sid}", methods=["GET", "HEAD"])
     def school_redirect(sid: str) -> RedirectResponse:
@@ -1248,10 +1275,10 @@ def register_page_routes(app: FastAPI) -> None:
         return RedirectResponse(url=f"/schools/{sid}/", status_code=301)
 
     @app.api_route("/schools/{sid}/", methods=["GET", "HEAD"])
-    def school_page(sid: str) -> Response:
+    def school_page(request: Request, sid: str) -> Response:
         if not SCHOOL_RE.fullmatch(sid):
             raise _not_found()
-        return _serve_html("school", "schools", sid, "index.html", school_id=sid)
+        return _serve_html(request, "school", "schools", sid, "index.html", school_id=sid)
 
     @app.api_route("/schools/{sid}/index.html", methods=["GET", "HEAD"])
     def school_index_html(sid: str) -> RedirectResponse:
@@ -1268,10 +1295,10 @@ def register_page_routes(app: FastAPI) -> None:
         return RedirectResponse(url=f"/schools/{sid}/{did}/", status_code=301)
 
     @app.api_route("/schools/{sid}/{did}/", methods=["GET", "HEAD"])
-    def dept_page(sid: str, did: str) -> Response:
+    def dept_page(request: Request, sid: str, did: str) -> Response:
         if not SCHOOL_RE.fullmatch(sid) or not DEPT_RE.fullmatch(did):
             raise _not_found()
-        return _serve_html("department", "schools", sid, did, "index.html", school_id=sid)
+        return _serve_html(request, "department", "schools", sid, did, "index.html", school_id=sid)
 
     @app.api_route("/schools/{sid}/{did}/index.html", methods=["GET", "HEAD"])
     def dept_index_html(sid: str, did: str) -> RedirectResponse:
@@ -1285,20 +1312,20 @@ def register_page_routes(app: FastAPI) -> None:
         return RedirectResponse(url="/topics/", status_code=301)
 
     @app.api_route("/topics/", methods=["GET", "HEAD"])
-    def topics_index() -> Response:
-        return _serve_html("topics", "topics", "index.html")
+    def topics_index(request: Request) -> Response:
+        return _serve_html(request, "topics", "topics", "index.html")
 
     @app.api_route("/topics/index.html", methods=["GET", "HEAD"])
     def topics_index_html() -> RedirectResponse:
         return RedirectResponse(url="/topics/", status_code=301)
 
     @app.api_route("/topics/{slug}.html", methods=["GET", "HEAD"])
-    def topic_page(slug: str) -> Response:
+    def topic_page(request: Request, slug: str) -> Response:
         if slug == "index" or not TOPIC_RE.fullmatch(slug) or len(slug) > 80:
             raise _not_found()
         if slug in TOPIC_REDIRECTS:
             return RedirectResponse(url=TOPIC_REDIRECTS[slug], status_code=301)
-        return _serve_html("topic", "topics", f"{slug}.html")
+        return _serve_html(request, "topic", "topics", f"{slug}.html")
 
     @app.api_route("/sitemap-schools.xml", methods=["GET", "HEAD"])
     @app.api_route("/sitemap-topics.xml", methods=["GET", "HEAD"])
@@ -1307,4 +1334,9 @@ def register_page_routes(app: FastAPI) -> None:
         name = request.url.path.lstrip("/")
         if name not in SITEMAP_NAMES:
             raise _not_found()
-        return Response(content=_load_sitemap_bytes(name), media_type=XML_TYPE)
+        return conditional_public_response(
+            request,
+            _load_sitemap_bytes(name),
+            XML_TYPE,
+            _PUBLIC_SITEMAP_CACHE,
+        )

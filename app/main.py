@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import html as html_lib
 import json
 import re
 import time
@@ -90,7 +91,15 @@ from app.payments.store import (
     mark_single_fix_used,
     payment_required_payload,
 )
-from app.seo import ROBOTS_TXT, SITE_WEBMANIFEST, favicon_ico, icon_png, og_image_bytes, sitemap_xml_bytes
+from app.seo import (
+    ROBOTS_TXT,
+    SITE_WEBMANIFEST,
+    conditional_public_response,
+    favicon_ico,
+    icon_png,
+    og_image_bytes,
+    sitemap_xml_bytes,
+)
 from app.worker import (
     create_job,
     delete_job,
@@ -118,6 +127,10 @@ _CONTENT_SECURITY_POLICY = (
     "form-action 'self' https://ccore.newebpay.com https://core.newebpay.com https://payment-stage.ecpay.com.tw https://payment.ecpay.com.tw; "
     "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; manifest-src 'self'"
 )
+_PUBLIC_HTML_CACHE = "public, max-age=60, s-maxage=300, stale-while-revalidate=60"
+_PUBLIC_SITEMAP_CACHE = "public, max-age=300, s-maxage=3600"
+_PUBLIC_ROBOTS_CACHE = "public, max-age=14400"
+_SITE_ORIGIN = "https://thesis.tmfdesk.com"
 _SPA_ROUTE_META = {
     "guide": {
         "title": "使用說明｜論文格式健檢",
@@ -135,6 +148,56 @@ _SPA_ROUTE_META = {
         "canonical": "https://thesis.tmfdesk.com/oral",
     },
 }
+_GUIDE_HERO_LEAD = "這裡整理健檢原因、各校參考規則與常見問題。要開始檢查，請回到首頁上傳或試玩範例。"
+_GUIDE_STEPS = (
+    ("先看問題", "上傳或試玩後，會列出格式哪裡和學校規定不同。"),
+    ("知道怎麼改", "每一項都會寫在哪一段，以及在 Word 裡的修改步驟。"),
+    ("原檔不會被覆寫", "系統另外產生結果，你原本上傳的檔案會保留。"),
+)
+_LANDING_FAQ = (
+    ("免費健檢包含哪些內容？", "上傳 .docx 後即可看到問題清單、健康分數與結構統計。免費方案不會提供修復檔下載。"),
+    ("何時需要付費解鎖？", "若要一鍵自動修復並下載修好的 .docx，可選擇單次修復 NT$149，或論文季無限次 NT$399。"),
+    ("各校預設是否等於系所正式規範？", "台大、清大、陽明交大、成大、政大皆為參考預設，可依系所規範微調後再健檢。"),
+    ("論文檔案會保存多久？", "免帳號即可使用。上傳檔案會在 7 天後自動清除，原檔不會被覆寫。"),
+    ("口試模擬題如何計費？", "可貼上摘要或上傳 .docx／.txt。免費可看前 3 題完整內容，其餘 12 題需解鎖後顯示，付費後共 15 題。"),
+)
+_PRICING_PLANS = (
+    {
+        "name": "免費健檢",
+        "price_label": "NT$0",
+        "price": "0",
+        "summary": "上傳後即可查看問題清單與健康分數。",
+        "features": ("格式問題清單", "健康分數與統計", "修復檔下載鎖定"),
+        "cta": "開始免費健檢",
+        "paid": False,
+    },
+    {
+        "name": "單次修復",
+        "price_label": "NT$149",
+        "price": "149",
+        "summary": "解鎖單一文件的一鍵修復與修復檔下載。",
+        "features": ("綁定目前這份文件", "一鍵自動修復", "下載修好的 .docx"),
+        "cta": "即將開放",
+        "paid": True,
+    },
+    {
+        "name": "論文季無限次",
+        "price_label": "NT$399",
+        "price": "399",
+        "summary": "有效期間內可無限次一鍵修復並下載修復檔。",
+        "features": ("期間內不限文件次數", "一鍵自動修復", "口試 15 題完整內容"),
+        "cta": "即將開放",
+        "paid": True,
+    },
+)
+_PAYMENT_COMING_SOON_NOTE = (
+    "目前尚未開放線上付款，付費方案即將開放；付款方式、發票開立與退款方式會在開放付款時於本站公告。免費健檢不受影響，可直接使用。"
+)
+_ORAL_HERO_LEAD = "可貼上摘要或上傳文字檔，產生口試練習題。這不會改動你的論文檔案。"
+_ORAL_PANEL_LEAD = "可貼上論文摘要或章節文字，或上傳 .docx／.txt。免費顯示 3 題完整內容，其餘題目需解鎖。"
+_GUIDE_CTA = '<a href="/#upload">回到首頁開始健檢</a>'
+_PRICING_CTA = '<a href="/#upload">開始免費健檢</a>'
+_ORAL_CTA = '<a href="/#upload">回到首頁免費健檢</a>'
 _TITLE_RE = re.compile(r"<title>.*?</title>", re.I | re.S)
 _CANONICAL_RE = re.compile(
     r"""<link\s+rel=["']canonical["']\s+href=["'][^"']*["']\s*/?>""",
@@ -156,6 +219,189 @@ _DESCRIPTION_RE = re.compile(
     r"""<meta\s+name=["']description["']\s+content=["'][^"']*["']\s*/?>""",
     re.I | re.S,
 )
+_OG_DESCRIPTION_RE = re.compile(
+    r"""<meta\s+property=["']og:description["']\s+content=["'][^"']*["']\s*/?>""",
+    re.I | re.S,
+)
+_TWITTER_DESCRIPTION_RE = re.compile(
+    r"""<meta\s+name=["']twitter:description["']\s+content=["'][^"']*["']\s*/?>""",
+    re.I | re.S,
+)
+_JSON_LD_RE = re.compile(
+    r"""<script\s+type=["']application/ld\+json["']>.*?</script>""",
+    re.I | re.S,
+)
+_STATIC_FALLBACK_OPEN_RE = re.compile(r"""<div\s+id=["']static-fallback["']\s*>""", re.I)
+
+
+def _json_ld_script(payload: dict[str, Any]) -> str:
+    serialized = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
+    return f'<script type="application/ld+json">{serialized}</script>'
+
+
+def _breadcrumb(route_name: str, route_url: str) -> dict[str, Any]:
+    return {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+            {"@type": "ListItem", "position": 1, "name": "首頁", "item": f"{_SITE_ORIGIN}/"},
+            {"@type": "ListItem", "position": 2, "name": route_name, "item": route_url},
+        ],
+    }
+
+
+def _spa_route_json_ld(route: str) -> dict[str, Any]:
+    meta = _SPA_ROUTE_META[route]
+    canonical = meta["canonical"]
+    webpage = {
+        "@type": "WebPage",
+        "@id": canonical,
+        "url": canonical,
+        "name": meta["title"],
+        "description": meta["description"],
+        "inLanguage": "zh-Hant",
+    }
+    if route == "guide":
+        return {
+            "@context": "https://schema.org",
+            "@graph": [
+                _breadcrumb("使用說明", canonical),
+                webpage,
+                {
+                    "@type": "FAQPage",
+                    "mainEntity": [
+                        {
+                            "@type": "Question",
+                            "name": question,
+                            "acceptedAnswer": {"@type": "Answer", "text": answer},
+                        }
+                        for question, answer in _LANDING_FAQ
+                    ],
+                },
+                {
+                    "@type": "HowTo",
+                    "name": "論文格式健檢三步驟",
+                    "step": [
+                        {"@type": "HowToStep", "position": index, "name": name, "text": text}
+                        for index, (name, text) in enumerate(_GUIDE_STEPS, start=1)
+                    ],
+                },
+            ],
+        }
+    if route == "pricing":
+        webpage["hasOfferCatalog"] = {
+            "@type": "OfferCatalog",
+            "name": "價格與方案",
+            "itemListElement": [
+                {
+                    "@type": "Offer",
+                    "name": plan["name"],
+                    "price": plan["price"],
+                    "priceCurrency": "TWD",
+                    "description": f'{plan["price_label"]} {plan["summary"]}',
+                }
+                for plan in _PRICING_PLANS
+            ],
+        }
+        return {
+            "@context": "https://schema.org",
+            "@graph": [_breadcrumb("價格與方案", canonical), webpage],
+        }
+    return {
+        "@context": "https://schema.org",
+        "@graph": [_breadcrumb("口試練習", canonical), webpage],
+    }
+
+
+def _spa_route_fallback_html(route: str) -> str:
+    if route == "guide":
+        steps = "".join(
+            (
+                '<article class="step">'
+                f'<div class="step-index">{index}</div>'
+                f"<h3>{html_lib.escape(name)}</h3>"
+                f"<p>{html_lib.escape(text)}</p>"
+                "</article>"
+            )
+            for index, (name, text) in enumerate(_GUIDE_STEPS, start=1)
+        )
+        faqs = "".join(
+            (
+                '<article class="landing-faq-item">'
+                f"<h3>{html_lib.escape(question)}</h3>"
+                f"<p>{html_lib.escape(answer)}</p>"
+                "</article>"
+            )
+            for question, answer in _LANDING_FAQ
+        )
+        return (
+            '<div class="app-shell"><section class="landing"><div class="landing-inner">'
+            '<h1 class="hero-title">使用說明</h1>'
+            f'<p class="hero-lead">{html_lib.escape(_GUIDE_HERO_LEAD)}</p>'
+            f'<div class="steps">{steps}</div>'
+            '<section class="landing-block" aria-labelledby="landing-faq-title">'
+            '<h2 id="landing-faq-title">常見問題</h2>'
+            f'<div class="landing-faq-list">{faqs}</div>'
+            "</section>"
+            f'<p class="landing-more">{_GUIDE_CTA}</p>'
+            "</div></section></div>"
+        )
+    if route == "pricing":
+        cards = "".join(
+            (
+                f'<article class="landing-plan-card{" is-paid" if plan["paid"] else ""}">'
+                f'<h3>{html_lib.escape(plan["name"])}</h3>'
+                f'<p class="landing-plan-price">{html_lib.escape(plan["price_label"])}</p>'
+                f'<p>{html_lib.escape(plan["summary"])}</p>'
+                "<ul>"
+                + "".join(f"<li>{html_lib.escape(feature)}</li>" for feature in plan["features"])
+                + "</ul>"
+                f'<p>{html_lib.escape(plan["cta"])}</p>'
+                "</article>"
+            )
+            for plan in _PRICING_PLANS
+        )
+        return (
+            '<div class="app-shell"><section class="landing"><div class="landing-inner">'
+            '<h1 class="hero-title">價格與訂單</h1>'
+            '<section class="landing-block" id="landing-plans" aria-labelledby="landing-plan-title">'
+            '<h2 id="landing-plan-title">價格方案</h2>'
+            f'<p class="landing-block-lead">{html_lib.escape(_PAYMENT_COMING_SOON_NOTE)}</p>'
+            f'<div class="landing-plan-grid">{cards}</div>'
+            "</section>"
+            f'<p class="landing-more">{_PRICING_CTA}</p>'
+            "</div></section></div>"
+        )
+    return (
+        '<div class="app-shell"><section class="landing"><div class="landing-inner">'
+        '<h1 class="hero-title">口試練習</h1>'
+        f'<p class="hero-lead">{html_lib.escape(_ORAL_HERO_LEAD)}</p>'
+        f'<p class="landing-block-lead">{html_lib.escape(_ORAL_PANEL_LEAD)}</p>'
+        f'<p class="landing-more">{_ORAL_CTA}</p>'
+        "</div></section></div>"
+    )
+
+
+def _replace_static_fallback(html: str, inner: str) -> str:
+    match = _STATIC_FALLBACK_OPEN_RE.search(html)
+    if match is None:
+        return html
+    cursor = match.end()
+    depth = 1
+    length = len(html)
+    while cursor < length and depth:
+        next_open = html.find("<div", cursor)
+        next_close = html.find("</div>", cursor)
+        if next_close == -1:
+            return html
+        if next_open != -1 and next_open < next_close:
+            depth += 1
+            cursor = next_open + 4
+            continue
+        depth -= 1
+        if depth == 0:
+            return html[: match.end()] + inner + html[next_close:]
+        cursor = next_close + 6
+    return html
 
 
 def _replace_spa_route_meta(html: str, route: str) -> str:
@@ -163,26 +409,42 @@ def _replace_spa_route_meta(html: str, route: str) -> str:
     title = meta["title"]
     description = meta["description"]
     canonical = meta["canonical"]
+    safe_description = html_lib.escape(description, quote=True)
     html = _TITLE_RE.sub(f"<title>{title}</title>", html, count=1)
-    html = _DESCRIPTION_RE.sub(f'<meta name="description" content="{description}" />', html, count=1)
+    html = _DESCRIPTION_RE.sub(f'<meta name="description" content="{safe_description}" />', html, count=1)
     html = _CANONICAL_RE.sub(f'<link rel="canonical" href="{canonical}" />', html, count=1)
     if _OG_TITLE_RE.search(html):
         html = _OG_TITLE_RE.sub(f'<meta property="og:title" content="{title}" />', html, count=1)
     if _OG_URL_RE.search(html):
         html = _OG_URL_RE.sub(f'<meta property="og:url" content="{canonical}" />', html, count=1)
+    if _OG_DESCRIPTION_RE.search(html):
+        html = _OG_DESCRIPTION_RE.sub(
+            f'<meta property="og:description" content="{safe_description}" />', html, count=1
+        )
     if _TWITTER_TITLE_RE.search(html):
         html = _TWITTER_TITLE_RE.sub(f'<meta name="twitter:title" content="{title}" />', html, count=1)
+    if _TWITTER_DESCRIPTION_RE.search(html):
+        html = _TWITTER_DESCRIPTION_RE.sub(
+            f'<meta name="twitter:description" content="{safe_description}" />', html, count=1
+        )
+    html = _JSON_LD_RE.sub(lambda _match: _json_ld_script(_spa_route_json_ld(route)), html, count=1)
+    html = _replace_static_fallback(html, _spa_route_fallback_html(route))
     return html
 
 
-def _spa_index_response(route: str | None = None) -> Response:
+def _spa_index_response(request: Request, route: str | None = None) -> Response:
     index = WEB_DIST / "index.html"
     if not index.exists():
         return JSONResponse({"detail": "前端尚未建置"}, status_code=503)
-    if route is None:
-        return FileResponse(index)
-    html = _replace_spa_route_meta(index.read_text(encoding="utf-8"), route)
-    return HTMLResponse(html, media_type="text/html; charset=utf-8")
+    html = index.read_text(encoding="utf-8")
+    if route is not None:
+        html = _replace_spa_route_meta(html, route)
+    return conditional_public_response(
+        request,
+        html,
+        "text/html; charset=utf-8",
+        _PUBLIC_HTML_CACHE,
+    )
 
 
 _HTML_404 = """<!doctype html>
@@ -214,6 +476,36 @@ def _apply_security_headers(response: Response) -> Response:
     response.headers["Strict-Transport-Security"] = "max-age=31536000"
     response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
     response.headers["Content-Security-Policy"] = _CONTENT_SECURITY_POLICY
+    return response
+
+
+def _is_private_no_store_path(path: str) -> bool:
+    return (
+        path.startswith("/api/")
+        or path == "/member"
+        or path.startswith("/member/")
+        or path == "/_member"
+        or path.startswith("/_member/")
+    )
+
+
+def _response_has_set_cookie(response: Response) -> bool:
+    for key, _value in response.raw_headers:
+        if key.lower() == b"set-cookie":
+            return True
+    return False
+
+
+def _apply_security_and_cache_headers(request: Request, response: Response) -> Response:
+    _apply_security_headers(response)
+    no_store = _is_private_no_store_path(request.url.path)
+    if no_store:
+        response.headers["Cache-Control"] = "no-store"
+    if _response_has_set_cookie(response):
+        if "etag" in response.headers:
+            del response.headers["ETag"]
+        if not no_store:
+            response.headers["Cache-Control"] = "private, no-store"
     return response
 
 
@@ -370,7 +662,10 @@ async def security_middleware(request: Request, call_next):
                         ensure_anon_session(request)
                     check_origin(request)
     except HTTPException as exc:
-        return _apply_security_headers(JSONResponse({"detail": exc.detail}, status_code=exc.status_code))
+        return _apply_security_and_cache_headers(
+            request,
+            JSONResponse({"detail": exc.detail}, status_code=exc.status_code),
+        )
     response = await call_next(request)
     token = getattr(request.state, "new_anon_token", None)
     cookie_max_age = getattr(request.state, "anon_cookie_max_age", None)
@@ -383,15 +678,7 @@ async def security_middleware(request: Request, call_next):
         existing_token = getattr(request.state, "anon_token", None) or request.cookies.get("thesis_anon")
         if existing_token:
             set_anon_cookie(response, existing_token, max_age=cookie_max_age)
-    _apply_security_headers(response)
-    no_store = (
-        path.startswith("/api/")
-        or path == "/member"
-        or path.startswith("/member/")
-        or path.startswith("/_member/")
-    )
-    response.headers["Cache-Control"] = "no-store" if no_store else response.headers.get("Cache-Control", "")
-    return response
+    return _apply_security_and_cache_headers(request, response)
 
 
 @app.exception_handler(StarletteHTTPException)
@@ -410,14 +697,24 @@ def healthz() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.get("/robots.txt")
-def robots_txt() -> Response:
-    return Response(ROBOTS_TXT, media_type="text/plain; charset=utf-8")
+@app.api_route("/robots.txt", methods=["GET", "HEAD"])
+def robots_txt(request: Request) -> Response:
+    return conditional_public_response(
+        request,
+        ROBOTS_TXT,
+        "text/plain; charset=utf-8",
+        _PUBLIC_ROBOTS_CACHE,
+    )
 
 
 @app.api_route("/sitemap.xml", methods=["GET", "HEAD"])
-def sitemap_xml() -> Response:
-    return Response(content=sitemap_xml_bytes(), media_type="application/xml; charset=utf-8")
+def sitemap_xml(request: Request) -> Response:
+    return conditional_public_response(
+        request,
+        sitemap_xml_bytes(),
+        "application/xml; charset=utf-8",
+        _PUBLIC_SITEMAP_CACHE,
+    )
 
 
 @app.get("/privacy")
@@ -1309,12 +1606,12 @@ app.include_router(create_query_router())
 if WEB_DIST.exists():
     app.mount("/assets", StaticFiles(directory=WEB_DIST / "assets"), name="assets")
 
-    @app.get("/")
-    def spa_index():
-        return _spa_index_response()
+    @app.api_route("/", methods=["GET", "HEAD"])
+    def spa_index(request: Request):
+        return _spa_index_response(request)
 
-    @app.get("/{full_path:path}")
-    def spa(full_path: str):
+    @app.api_route("/{full_path:path}", methods=["GET", "HEAD"])
+    def spa(request: Request, full_path: str):
         if full_path.startswith("api/") or full_path == "api" or full_path == "healthz":
             raise HTTPException(status_code=404, detail="找不到")
         if full_path.startswith("assets/"):
@@ -1322,7 +1619,7 @@ if WEB_DIST.exists():
         spa_pages = {"guide", "pricing", "oral"}
         route = full_path.rstrip("/")
         if route in spa_pages:
-            return _spa_index_response(route)
+            return _spa_index_response(request, route)
         candidate = (WEB_DIST / full_path).resolve()
         web_root = WEB_DIST.resolve()
         if (
@@ -1335,11 +1632,11 @@ if WEB_DIST.exists():
         raise HTTPException(status_code=404, detail="找不到頁面")
 else:
 
-    @app.get("/")
+    @app.api_route("/", methods=["GET", "HEAD"])
     def no_frontend():
         return JSONResponse({"detail": "前端尚未建置", "healthz": "/healthz"})
 
-    @app.get("/{full_path:path}")
+    @app.api_route("/{full_path:path}", methods=["GET", "HEAD"])
     def missing_frontend(full_path: str):
         if full_path.startswith("api/") or full_path == "api":
             raise HTTPException(status_code=404, detail="找不到")

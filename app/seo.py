@@ -1,9 +1,14 @@
 from __future__ import annotations
 
+import hashlib
 import json
+import re
 import struct
 import zlib
 from pathlib import Path
+
+from fastapi import Request
+from fastapi.responses import Response
 
 from app.config import ROOT
 
@@ -17,19 +22,116 @@ ROBOTS_TXT = (
     f"Sitemap: {SITE_ORIGIN}/sitemap-ndltd-index.xml\n"
 )
 
+def _sitemap_url_block(loc: str, changefreq: str, priority: str) -> str:
+    return (
+        "  <url>\n"
+        f"    <loc>{loc}</loc>\n"
+        f"    <changefreq>{changefreq}</changefreq>\n"
+        f"    <priority>{priority}</priority>\n"
+        "  </url>\n"
+    )
+
+
 SITEMAP_XML = (
     '<?xml version="1.0" encoding="UTF-8"?>\n'
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-    "  <url>\n"
-    f"    <loc>{SITE_ORIGIN}/</loc>\n"
-    "    <changefreq>weekly</changefreq>\n"
-    "    <priority>1.0</priority>\n"
-    "  </url>\n"
-    "</urlset>\n"
+    + _sitemap_url_block(f"{SITE_ORIGIN}/", "weekly", "1.0")
+    + _sitemap_url_block(f"{SITE_ORIGIN}/guide", "weekly", "0.8")
+    + _sitemap_url_block(f"{SITE_ORIGIN}/pricing", "weekly", "0.8")
+    + _sitemap_url_block(f"{SITE_ORIGIN}/oral", "weekly", "0.7")
+    + _sitemap_url_block(f"{SITE_ORIGIN}/schools/", "weekly", "0.8")
+    + _sitemap_url_block(f"{SITE_ORIGIN}/topics/", "weekly", "0.8")
+    + "</urlset>\n"
 )
 
 
 SITEMAP_URLSET_TAG = "{http://www.sitemaps.org/schemas/sitemap/0.9}urlset"
+
+
+def weak_etag(body: bytes) -> str:
+    digest = hashlib.sha256(body).hexdigest()
+    return f'W/"{digest[:16]}"'
+
+
+def _etag_opaque(entity_tag: str) -> str:
+    token = entity_tag[2:] if entity_tag.startswith("W/") else entity_tag
+    return token[1:-1]
+
+
+_IF_NONE_MATCH_TAG_RE = re.compile(r'(?:W/)?"[\x21\x23-\x7e\x80-\xff]*"')
+
+
+def _if_none_match_entity_tags(header: str) -> list[str] | None:
+    tags: list[str] = []
+    pos = 0
+    length = len(header)
+    while True:
+        while pos < length and header[pos] in " \t":
+            pos += 1
+        if pos >= length:
+            break
+        if header[pos] == ",":
+            pos += 1
+            continue
+        match = _IF_NONE_MATCH_TAG_RE.match(header, pos)
+        if match is None:
+            return None
+        tags.append(match.group(0))
+        pos = match.end()
+        while pos < length and header[pos] in " \t":
+            pos += 1
+        if pos >= length:
+            break
+        if header[pos] != ",":
+            return None
+        pos += 1
+    if not tags:
+        return None
+    return tags
+
+
+def _if_none_match_matches(header_values: list[str], current_etag: str) -> bool:
+    if not header_values:
+        return False
+    combined = ", ".join(header_values)
+    if combined.strip(" \t") == "*":
+        return True
+    tags = _if_none_match_entity_tags(combined)
+    if tags is None:
+        return False
+    current = _etag_opaque(current_etag)
+    for candidate in tags:
+        if _etag_opaque(candidate) == current:
+            return True
+    return False
+
+
+def _request_if_none_match_matches(request: Request, etag: str) -> bool:
+    return _if_none_match_matches(request.headers.getlist("if-none-match"), etag)
+
+
+def conditional_public_response(
+    request: Request,
+    content: bytes | str,
+    media_type: str,
+    cache_control: str,
+    status_code: int = 200,
+) -> Response:
+    body = content.encode("utf-8") if isinstance(content, str) else content
+    etag = weak_etag(body)
+    headers: dict[str, str] = {}
+    if status_code == 200:
+        headers["ETag"] = etag
+        headers["Cache-Control"] = cache_control
+        if request.method in {"GET", "HEAD"} and _request_if_none_match_matches(
+            request, etag
+        ):
+            return Response(content=b"", status_code=304, media_type=media_type, headers=headers)
+    payload = b"" if request.method == "HEAD" else body
+    response = Response(content=payload, status_code=status_code, media_type=media_type, headers=headers)
+    if request.method == "HEAD":
+        response.headers["Content-Length"] = str(len(body))
+    return response
 
 
 def sitemap_xml_bytes() -> bytes:
