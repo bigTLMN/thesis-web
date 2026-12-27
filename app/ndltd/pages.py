@@ -44,6 +44,8 @@ _PRODUCT_INTERNAL_LINKS = (
     '<nav id="product-internal-links" aria-label="產品導覽">'
     '<a href="/guide">使用說明</a>'
     '<a href="/pricing">價格與訂單</a>'
+    '<a href="/oral">口試練習</a>'
+    '<a href="/topics/">論文主題</a>'
     '<a href="/#upload">免費健檢</a>'
     "</nav>"
 )
