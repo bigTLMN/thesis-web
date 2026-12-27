@@ -53,6 +53,7 @@ const NAV_LINKS = [
   { href: "/pricing", label: "價格與訂單" },
   { href: "/oral", label: "口試練習" },
   { href: "/schools/", label: "論文資料庫" },
+  { href: "/topics/", label: "論文主題" },
   { href: "/about", label: "關於本站" },
 ];
 
@@ -1452,7 +1453,7 @@ export default function App() {
           <div className="landing-inner">
             <div className="hero-kicker">免帳號即可使用 · 檔案 7 天後自動清除</div>
             <h1 className="hero-title">論文格式健檢</h1>
-            <p className="hero-lead">上傳 Word 論文後，系統會對照學校格式規定，用白話告訴你哪裡要改、以及在 Word 裡怎麼調。</p>
+            <p className="hero-lead">上傳 Word 論文後，系統會依所選的參考格式規則健檢，用白話告訴你哪裡要改、以及在 Word 裡怎麼調。這是參考規則，不是系所正式規定。</p>
 
             {busy ? <div className="banner banner-busy"><span className="spinner" />{busy}</div> : null}
             {error ? <div className="banner banner-error">{error}</div> : null}
@@ -1504,7 +1505,7 @@ export default function App() {
               <article className="step">
                 <div className="step-index">1</div>
                 <h3>先看問題</h3>
-                <p>上傳或試玩後，會列出格式哪裡和學校規定不同。</p>
+                <p>上傳或試玩後，會依所選的參考格式規則健檢，列出格式差異。這是參考規則，不是系所正式規定。</p>
               </article>
               <article className="step">
                 <div className="step-index">2</div>

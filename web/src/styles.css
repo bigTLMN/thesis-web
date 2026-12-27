@@ -926,6 +926,8 @@ input[type="file"] {
   font-size: 16px;
   line-height: 1.5;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-width: 0;
   color: var(--text-secondary);
   transition: background-color var(--ease);
 }
@@ -1132,6 +1134,8 @@ input[type="file"] {
   font-size: 13px;
   line-height: 1.5;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-width: 0;
 }
 
 .diff-toggle {
@@ -1141,6 +1145,7 @@ input[type="file"] {
   padding: 4px;
   border-radius: var(--radius-full);
   background: var(--surface);
+  overflow-wrap: anywhere;
 }
 
 .diff-toggle .seg-tab {
@@ -1161,6 +1166,8 @@ input[type="file"] {
   border-radius: var(--radius-md);
   background: var(--surface-subtle);
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-width: 0;
   font-size: 14px;
   line-height: 1.5;
   color: var(--text-secondary);
@@ -1234,6 +1241,8 @@ input[type="file"] {
   border-radius: var(--radius-md);
   padding: 12px;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-width: 0;
   font-size: 14px;
   line-height: 1.5;
   color: var(--text-secondary);
@@ -1312,6 +1321,7 @@ input[type="file"] {
   font-size: 13px;
   line-height: 1.5;
   color: var(--text-secondary);
+  overflow-wrap: anywhere;
 }
 
 .finding-meta {
@@ -2005,6 +2015,7 @@ input[type="file"] {
   color: var(--text-secondary);
   font-size: 13px;
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .caption-issue-meta {
