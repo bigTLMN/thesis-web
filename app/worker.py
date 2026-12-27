@@ -13,6 +13,7 @@ from typing import Any
 
 from app.config import FILE_TTL_DAYS, UPLOAD_DIR
 from app.db import connect, dumps, loads, row_to_dict, tx, utcnow
+from app.limits import commit_upload_bytes
 from app.engine.fix import fix_docx
 from app.engine.finding_copy import decorate_finding
 from app.engine.inspect import _manual_guide_for, compute_health_score, inspect_docx
@@ -157,7 +158,7 @@ def create_job(session_id: str, filename: str, data: bytes, profile_id: str) -> 
     path = orig_path(job_id)
     if path.exists():
         raise RuntimeError("工作目錄已存在")
-    path.write_bytes(data)
+    commit_upload_bytes(path, data)
     path.chmod(0o600)
     sha = hashlib.sha256(data).hexdigest()
     now = datetime.now(timezone.utc)

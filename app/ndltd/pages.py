@@ -4,8 +4,10 @@ import html as html_lib
 import json
 import os
 import re
+import threading
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
+from xml.etree import ElementTree
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
@@ -107,6 +109,20 @@ _SCHOOL_HEADING_CUTOFFS = (
 )
 _school_name_cache: tuple[str, float, dict[str, str]] | None = None
 _topic_rank_cache: tuple[str, float, dict[str, int], int] | None = None
+_sitemap_cache: dict[str, bytes] = {}
+_sitemap_lock = threading.Lock()
+_SITEMAP_FALLBACK_URLSET = (
+    '<?xml version="1.0" encoding="UTF-8"?>\n'
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+    "  <url><loc>https://thesis.tmfdesk.com/</loc></url>\n"
+    "</urlset>\n"
+).encode("utf-8")
+_SITEMAP_FALLBACK_INDEX = (
+    '<?xml version="1.0" encoding="UTF-8"?>\n'
+    '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+    "  <sitemap><loc>https://thesis.tmfdesk.com/sitemap.xml</loc></sitemap>\n"
+    "</sitemapindex>\n"
+).encode("utf-8")
 
 
 def default_data_dir() -> Path:
@@ -451,6 +467,66 @@ def _filter_deprecated_topic_rows(html: str) -> str:
 
     html = re.sub(r"<li\b[^>]*>.*?</li>", keep_li, html, flags=re.I | re.S)
     return html
+
+
+def clear_sitemap_cache() -> None:
+    with _sitemap_lock:
+        _sitemap_cache.clear()
+
+
+def _fallback_sitemap_bytes(name: str) -> bytes:
+    if name == "sitemap-ndltd-index.xml":
+        return _SITEMAP_FALLBACK_INDEX
+    return _SITEMAP_FALLBACK_URLSET
+
+
+def _cached_or_fallback_sitemap(name: str) -> bytes:
+    with _sitemap_lock:
+        cached = _sitemap_cache.get(name)
+    if cached:
+        return cached
+    return _fallback_sitemap_bytes(name)
+
+
+_SITEMAP_NS = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
+_SITEMAP_ROOT_TAGS = {
+    "sitemap-ndltd-index.xml": f"{_SITEMAP_NS}sitemapindex",
+    "sitemap-schools.xml": f"{_SITEMAP_NS}urlset",
+    "sitemap-topics.xml": f"{_SITEMAP_NS}urlset",
+}
+
+
+_SITEMAP_PARSE_ERRORS = (ElementTree.ParseError, ValueError, LookupError)
+
+
+def _sitemap_payload_is_valid(name: str, payload: bytes) -> bool:
+    try:
+        root = ElementTree.fromstring(payload)
+    except _SITEMAP_PARSE_ERRORS:
+        return False
+    expected = _SITEMAP_ROOT_TAGS.get(name)
+    return bool(expected) and root.tag == expected
+
+
+def _load_sitemap_bytes(name: str) -> bytes:
+    try:
+        root = _resolved_root()
+        if root is None:
+            return _cached_or_fallback_sitemap(name)
+        path = safe_file(root, name)
+        if path is None:
+            return _cached_or_fallback_sitemap(name)
+        xml = path.read_text(encoding="utf-8").replace("topics/index.html", "topics/")
+        if name == "sitemap-topics.xml":
+            xml = _filter_topics_sitemap(xml)
+        payload = xml.encode("utf-8")
+        if not _sitemap_payload_is_valid(name, payload):
+            return _cached_or_fallback_sitemap(name)
+    except (OSError, UnicodeDecodeError, *_SITEMAP_PARSE_ERRORS):
+        return _cached_or_fallback_sitemap(name)
+    with _sitemap_lock:
+        _sitemap_cache[name] = payload
+    return payload
 
 
 def _filter_topics_sitemap(xml: str) -> str:
@@ -1231,13 +1307,4 @@ def register_page_routes(app: FastAPI) -> None:
         name = request.url.path.lstrip("/")
         if name not in SITEMAP_NAMES:
             raise _not_found()
-        root = _resolved_root()
-        if root is None:
-            raise _not_found()
-        path = safe_file(root, name)
-        if path is None:
-            raise _not_found()
-        xml = path.read_text(encoding="utf-8").replace("topics/index.html", "topics/")
-        if name == "sitemap-topics.xml":
-            xml = _filter_topics_sitemap(xml)
-        return Response(content=xml.encode("utf-8"), media_type=XML_TYPE)
+        return Response(content=_load_sitemap_bytes(name), media_type=XML_TYPE)

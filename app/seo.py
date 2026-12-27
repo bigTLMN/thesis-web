@@ -28,6 +28,22 @@ SITEMAP_XML = (
     "</urlset>\n"
 )
 
+
+SITEMAP_URLSET_TAG = "{http://www.sitemaps.org/schemas/sitemap/0.9}urlset"
+
+
+def sitemap_xml_bytes() -> bytes:
+    payload = SITEMAP_XML.encode("utf-8")
+    from xml.etree import ElementTree
+
+    try:
+        root = ElementTree.fromstring(payload)
+    except (ElementTree.ParseError, ValueError, LookupError) as exc:
+        raise ValueError("sitemap.xml is invalid") from exc
+    if root.tag != SITEMAP_URLSET_TAG:
+        raise ValueError("sitemap.xml root must be a Sitemap urlset")
+    return payload
+
 OG_WIDTH = 1200
 OG_HEIGHT = 630
 OG_IMAGE_FILE = ROOT / "app" / "assets" / "og-image.png"

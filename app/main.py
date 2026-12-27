@@ -21,6 +21,7 @@ from app.anon import (
     check_origin,
     client_ip,
     ensure_anon_session,
+    get_anon_session,
     pending_checkout_ttl_seconds,
     refresh_anon_cookie_after_payment,
     refresh_anon_session_cookie,
@@ -57,7 +58,15 @@ from app.member_proxy import (
 from app.ndltd import create_query_router, register_page_routes
 from app.engine.profile import BUILTIN_ORDER, DEFAULT_PROFILE_ID, list_profiles, load_builtin, sanitize_rules
 from app.engine.safety import DocxSafetyError
-from app.limits import UploadGuardMiddleware, check_disk_quota, clear_upload_tmp
+from app.limits import (
+    UploadGuardMiddleware,
+    attach_disk_quota_reservation,
+    bind_upload_quota_commit,
+    clear_upload_tmp,
+    release_committed_disk_quota,
+    release_request_disk_quota,
+    reset_upload_quota_commit,
+)
 from app.oral import extract_docx_text, extract_txt_text, generate_oral_questions
 from app.payments.plans import public_plans
 from app.payments.provider import (
@@ -81,7 +90,7 @@ from app.payments.store import (
     mark_single_fix_used,
     payment_required_payload,
 )
-from app.seo import ROBOTS_TXT, SITE_WEBMANIFEST, SITEMAP_XML, favicon_ico, icon_png, og_image_bytes
+from app.seo import ROBOTS_TXT, SITE_WEBMANIFEST, favicon_ico, icon_png, og_image_bytes, sitemap_xml_bytes
 from app.worker import (
     create_job,
     delete_job,
@@ -355,7 +364,10 @@ async def security_middleware(request: Request, call_next):
         else:
             if path == "/" or path.startswith("/api/"):
                 if path not in payment_public:
-                    ensure_anon_session(request)
+                    if path == "/" and request.method in {"GET", "HEAD"}:
+                        get_anon_session(request, write=False)
+                    else:
+                        ensure_anon_session(request)
                     check_origin(request)
     except HTTPException as exc:
         return _apply_security_headers(JSONResponse({"detail": exc.detail}, status_code=exc.status_code))
@@ -403,9 +415,9 @@ def robots_txt() -> Response:
     return Response(ROBOTS_TXT, media_type="text/plain; charset=utf-8")
 
 
-@app.get("/sitemap.xml")
+@app.api_route("/sitemap.xml", methods=["GET", "HEAD"])
 def sitemap_xml() -> Response:
-    return Response(SITEMAP_XML, media_type="application/xml; charset=utf-8")
+    return Response(content=sitemap_xml_bytes(), media_type="application/xml; charset=utf-8")
 
 
 @app.get("/privacy")
@@ -662,14 +674,19 @@ async def upload_job(
     data = await file.read(MAX_UPLOAD_BYTES + 1)
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="檔案超過 25MB 上限")
-    check_disk_quota(len(data))
+    attach_disk_quota_reservation(request, len(data))
+    token = bind_upload_quota_commit(lambda: release_committed_disk_quota(request))
     try:
         load_profile_rules(profile_id, owner)
         job = create_job(owner, file.filename or "upload.docx", data, profile_id)
+        release_committed_disk_quota(request)
     except DocxSafetyError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    finally:
+        reset_upload_quota_commit(token)
+        release_request_disk_quota(request)
     return job
 
 
@@ -678,14 +695,19 @@ def create_demo_job(request: Request, body: DemoBody | None = None) -> dict[str,
     owner = _owner_id(request)
     profile_id = (body.profile_id.strip() if body and body.profile_id else "") or DEFAULT_PROFILE_ID
     data = build_demo_thesis_bytes()
-    check_disk_quota(len(data))
+    attach_disk_quota_reservation(request, len(data))
+    token = bind_upload_quota_commit(lambda: release_committed_disk_quota(request))
     try:
         load_profile_rules(profile_id, owner)
         job = create_job(owner, DEMO_FILENAME, data, profile_id)
+        release_committed_disk_quota(request)
     except DocxSafetyError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    finally:
+        reset_upload_quota_commit(token)
+        release_request_disk_quota(request)
     wait_idle()
     ready = get_job(job["id"])
     return ready or job
@@ -1095,7 +1117,10 @@ async def billing_list_orders(request: Request) -> Response:
 @app.get("/api/billing/orders/{order_id}")
 def billing_get_order(order_id: str, request: Request) -> dict[str, Any]:
     owner = _owner_id(request)
-    return get_order_for_owner(order_id, owner)
+    payload = get_order_for_owner(order_id, owner)
+    if not AUTH_REQUIRED:
+        refresh_anon_session_cookie(request, owner)
+    return payload
 
 
 @app.post("/api/billing/orders/{order_id}/cancel")
@@ -1119,7 +1144,10 @@ def billing_entitlement(request: Request, job_id: str | None = None) -> dict[str
     owner = _owner_id(request)
     if job_id:
         _assert_job_id(job_id)
-    return entitlement_status(owner, job_id)
+    payload = entitlement_status(owner, job_id)
+    if not AUTH_REQUIRED:
+        refresh_anon_cookie_after_payment(request, owner)
+    return payload
 
 
 @app.post("/api/billing/mock/pay/{order_id}")

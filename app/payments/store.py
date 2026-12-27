@@ -65,15 +65,28 @@ def pending_order_cutoff_iso() -> str:
     return cutoff.replace(microsecond=0).isoformat()
 
 
-def expire_stale_pending_orders(db: Any | None = None) -> None:
+def _has_stale_pending_order(conn: Any, cutoff: str) -> bool:
+    row = conn.execute(
+        "SELECT 1 FROM orders WHERE status = ? AND created_at < ? LIMIT 1",
+        ("pending", cutoff),
+    ).fetchone()
+    return row is not None
+
+
+def expire_stale_pending_orders(db: Any | None = None) -> int:
     cutoff = pending_order_cutoff_iso()
     sql = "UPDATE orders SET status = ? WHERE status = ? AND created_at < ?"
     params = ("expired", "pending", cutoff)
     if db is not None:
-        db.execute(sql, params)
-        return
+        if not _has_stale_pending_order(db, cutoff):
+            return 0
+        result = db.execute(sql, params)
+        return int(result.rowcount or 0)
+    if not _has_stale_pending_order(connect(), cutoff):
+        return 0
     with tx() as conn:
-        conn.execute(sql, params)
+        result = conn.execute(sql, params)
+        return int(result.rowcount or 0)
 
 
 def job_has_pending_single_fix(job_id: str) -> bool:
