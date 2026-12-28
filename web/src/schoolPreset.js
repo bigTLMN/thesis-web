@@ -40,6 +40,23 @@ export function readSchoolQuery() {
   }
 }
 
+export function readPresetQuery() {
+  try {
+    const value = String(new URLSearchParams(window.location.search).get("preset") || "").trim();
+    return BUILTIN_PROFILE_IDS.includes(value) ? value : "";
+  } catch {
+    return "";
+  }
+}
+
+export function resolvePresetQuery(raw, profiles) {
+  const value = String(raw || "").trim();
+  if (!BUILTIN_PROFILE_IDS.includes(value)) return null;
+  const loaded = (profiles || []).find((item) => item?.id === value);
+  const label = String(loaded?.name || PROFILE_HINT_LABEL[value] || value);
+  return { profileId: value, schoolName: "", hint: `已預選『${label}』，可依系所規範微調。` };
+}
+
 export function resolveSchoolPreset(raw, nameMap, profiles) {
   const value = String(raw || "").trim();
   if (!value) return null;

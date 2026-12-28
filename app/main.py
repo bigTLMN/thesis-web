@@ -53,6 +53,7 @@ from app.engine.demo import DEMO_FILENAME, build_demo_thesis_bytes
 from app.legal_pages import ABOUT_HTML, PRIVACY_HTML, TERMS_HTML
 from app.member_proxy import (
     clear_tmf_member_cookie,
+    is_cached_static_member_response,
     proxy_to_member_service,
     response_clears_tmf_member,
 )
@@ -515,7 +516,9 @@ def _response_has_set_cookie(response: Response) -> bool:
 
 def _apply_security_and_cache_headers(request: Request, response: Response) -> Response:
     _apply_security_headers(response)
-    no_store = _is_private_no_store_path(request.url.path)
+    no_store = _is_private_no_store_path(request.url.path) and not is_cached_static_member_response(
+        request, response
+    )
     if no_store:
         response.headers["Cache-Control"] = "no-store"
     if _response_has_set_cookie(response):

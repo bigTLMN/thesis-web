@@ -140,6 +140,15 @@ def _block_real_ai(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _clear_static_member_cache():
+    from app.member_proxy import clear_static_member_cache
+
+    clear_static_member_cache()
+    yield
+    clear_static_member_cache()
+
+
+@pytest.fixture(autouse=True)
 def _payment_provider_mock(monkeypatch):
     monkeypatch.setenv("PAYMENT_PROVIDER", "mock")
 

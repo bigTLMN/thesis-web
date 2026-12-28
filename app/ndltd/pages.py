@@ -13,6 +13,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
 
 from app.config import ROOT
+from app.school_preset import PRESET_CSS, PRESET_SECTION_ID, PRESET_STYLE_ID, render_school_preset
 from app.seo import conditional_public_response
 
 SCHOOL_RE = re.compile(r"^s-[0-9a-f]+$")
@@ -1580,6 +1581,30 @@ def _inject_product_internal_links(html: str) -> str:
     return html + _PRODUCT_INTERNAL_LINKS
 
 
+_MAIN_OPEN_RE = re.compile(r"<main\b[^>]*>", re.I)
+_SECTION_OPEN_RE = re.compile(r"<section\b", re.I)
+
+
+def _inject_school_preset(html: str) -> str:
+    if f'id="{PRESET_SECTION_ID}"' in html:
+        return html
+    snippet = render_school_preset(parse_school_name_from_html(html))
+    if not snippet:
+        return html
+    main_open = _MAIN_OPEN_RE.search(html)
+    if main_open is None:
+        return html
+    main_end = html.find("</main>", main_open.end())
+    if main_end == -1:
+        return html
+    first_section = _SECTION_OPEN_RE.search(html, main_open.end(), main_end)
+    at = first_section.start() if first_section else main_end
+    html = html[:at] + snippet + "\n" + html[at:]
+    if f'id="{PRESET_STYLE_ID}"' not in html and "</head>" in html:
+        html = html.replace("</head>", PRESET_CSS + "</head>", 1)
+    return html
+
+
 def rewrite_html(html: str, kind: str, school_id: str | None = None) -> str:
     for old in _CSS_HREFS:
         html = html.replace(old, f'href="{CSS_HREF}"')
@@ -1624,6 +1649,7 @@ def rewrite_html(html: str, kind: str, school_id: str | None = None) -> str:
         pass
     try:
         if kind == "school":
+            html = _inject_school_preset(html)
             html = _inject_school_related_topics(html)
         elif kind == "topic":
             html = _inject_topic_related_schools(html)

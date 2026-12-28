@@ -403,7 +403,7 @@ def test_private_routes_remain_no_store(client):
         "/api/billing/plans",
         "/member",
         "/_member",
-        "/_member/member.js",
+        "/_member/me",
     ):
         response = client.get(path)
         assert response.headers.get("cache-control") == "no-store", path

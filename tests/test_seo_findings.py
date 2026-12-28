@@ -146,7 +146,7 @@ def test_spa_routes_have_own_title_and_canonical(client):
     }
     home = client.get("/")
     assert home.status_code == 200
-    assert "<title>論文格式健檢</title>" in home.text
+    assert "<title>台灣碩博士論文格式檢查｜免費核對字體、邊界與行距｜論文格式健檢</title>" in home.text
     assert 'rel="canonical" href="https://thesis.tmfdesk.com/"' in home.text
     assert f'property="og:image" content="{OG_IMAGE_URL}"' in home.text
     assert f'name="twitter:image" content="{OG_IMAGE_URL}"' in home.text
@@ -158,7 +158,7 @@ def test_spa_routes_have_own_title_and_canonical(client):
         assert f"<title>{title}</title>" in response.text, path
         assert f'rel="canonical" href="{canonical}"' in response.text, path
         assert 'name="description"' in response.text, path
-        assert "<title>論文格式健檢</title>" not in response.text, path
+        assert "<title>台灣碩博士論文格式檢查｜免費核對字體、邊界與行距｜論文格式健檢</title>" not in response.text, path
         assert 'rel="canonical" href="https://thesis.tmfdesk.com/"' not in response.text, path
         assert 'id="root"' in response.text, path
         assert f'property="og:image" content="{OG_IMAGE_URL}"' in response.text, path

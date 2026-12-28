@@ -126,7 +126,7 @@ def test_homepage_raw_html_has_static_fallback_and_member_tags(client):
     assert "/_member/member.css?v=1" in html
     assert "/_member/member.js?v=1" in html
     assert 'data-site="thesis"' in html
-    assert "<title>論文格式健檢</title>" in html
+    assert "<title>台灣碩博士論文格式檢查｜免費核對字體、邊界與行距｜論文格式健檢</title>" in html
     assert 'rel="canonical" href="https://thesis.tmfdesk.com/"' in html
     assert 'property="og:title"' in html
     assert "application/ld+json" in html
