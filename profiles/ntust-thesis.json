@@ -1,0 +1,56 @@
+{
+  "id": "ntust-thesis",
+  "name": "臺科大 NTUST 參考預設",
+  "description": "參考預設，可依系所規範微調。依據《國立臺灣科技大學學位論文撰寫、編排規則及注意事項》：A4；上 3.0 cm、下 2.0 cm、左／右 3.0 cm；中文標楷體或新細明體（此處用標楷體）、英文 Times New Roman；內文以 12 pt 或 13 pt 為原則，此處用 12 pt；行距 1.5 倍行高；章節標題 20 pt、小節等標題 18 pt；前置頁碼為大寫羅馬數字、本文為阿拉伯數字。系所另有規定從其規定。",
+  "page": {
+    "paper": "A4",
+    "width_mm": 210,
+    "height_mm": 297,
+    "margin_top_mm": 30,
+    "margin_bottom_mm": 20,
+    "margin_left_mm": 30,
+    "margin_right_mm": 30
+  },
+  "fonts": {
+    "eastAsia": "標楷體",
+    "ascii": "Times New Roman",
+    "hAnsi": "Times New Roman",
+    "cs": "Times New Roman"
+  },
+  "body": {
+    "size_pt": 12,
+    "line_spacing": 1.5,
+    "line_rule": "auto"
+  },
+  "headings": [
+    {
+      "level": 1,
+      "size_pt": 20,
+      "bold": true
+    },
+    {
+      "level": 2,
+      "size_pt": 18,
+      "bold": true
+    },
+    {
+      "level": 3,
+      "size_pt": 18,
+      "bold": true
+    }
+  ],
+  "sections": {
+    "front_page_fmt": "upperRoman",
+    "body_page_fmt": "decimal",
+    "conservative": true
+  },
+  "captions": {
+    "figure_prefix": "圖",
+    "table_prefix": "表",
+    "require_space_after_number": false
+  },
+  "punct": {
+    "enabled": true,
+    "chinese_fullwidth": true
+  }
+}

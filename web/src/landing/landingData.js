@@ -12,7 +12,7 @@ export const LANDING_PAIN_POINTS = [
   {
     id: "school-diff",
     title: "各校規定看起來相近，細節卻不同",
-    body: "同樣是碩論，台大、清大、陽明交大、成大、政大的邊界與行距預設並不一致，套錯範本就會整份重來。",
+    body: "同樣是碩論，各校的邊界與行距預設並不一致，套錯範本就會整份重來。",
   },
 ];
 
@@ -45,6 +45,41 @@ export const LANDING_SCHOOLS = [
   {
     id: "nccu-thesis",
     name: "政大 NCCU",
+    note: "參考預設，可依系所規範微調",
+  },
+  {
+    id: "nchu-thesis",
+    name: "中興 NCHU",
+    note: "參考預設，可依系所規範微調",
+  },
+  {
+    id: "nsysu-thesis",
+    name: "中山 NSYSU",
+    note: "參考預設，可依系所規範微調",
+  },
+  {
+    id: "ncu-thesis",
+    name: "中央 NCU",
+    note: "參考預設，可依系所規範微調",
+  },
+  {
+    id: "ccu-thesis",
+    name: "中正 CCU",
+    note: "參考預設，可依系所規範微調",
+  },
+  {
+    id: "ntnu-thesis",
+    name: "臺師大 NTNU",
+    note: "參考預設，可依系所規範微調",
+  },
+  {
+    id: "ntust-thesis",
+    name: "臺科大 NTUST",
+    note: "參考預設，可依系所規範微調",
+  },
+  {
+    id: "ntut-thesis",
+    name: "北科大 NTUT",
     note: "參考預設，可依系所規範微調",
   },
 ];

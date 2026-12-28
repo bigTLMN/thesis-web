@@ -2653,3 +2653,50 @@ input[type="file"] {
     grid-template-columns: 1fr;
   }
 }
+
+/* /pricing 詢價表單 */
+.pricing-inquiry .inquiry-form {
+  max-width: 640px;
+  width: 100%;
+  margin: 0 auto;
+  text-align: left;
+  position: relative;
+}
+.pricing-inquiry .inquiry-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 16px;
+}
+.pricing-inquiry .inquiry-grid > div {
+  min-width: 0;
+}
+.pricing-inquiry .inquiry-actions {
+  margin-top: 16px;
+}
+.pricing-inquiry .inquiry-error {
+  margin: 6px 0 0;
+  color: #b42318;
+  font-size: 13px;
+}
+.pricing-inquiry .inquiry-status {
+  margin: 12px 0 0;
+  overflow-wrap: anywhere;
+}
+.pricing-inquiry .inquiry-status.is-success {
+  color: #067647;
+}
+.pricing-inquiry .inquiry-status.is-error {
+  color: #b42318;
+}
+.pricing-inquiry .inquiry-hp {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+@media (max-width: 640px) {
+  .pricing-inquiry .inquiry-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

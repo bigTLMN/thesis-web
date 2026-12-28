@@ -5,6 +5,13 @@ export const BUILTIN_PROFILE_IDS = [
   "nycu-thesis",
   "ncku-thesis",
   "nccu-thesis",
+  "nchu-thesis",
+  "nsysu-thesis",
+  "ncu-thesis",
+  "ccu-thesis",
+  "ntnu-thesis",
+  "ntust-thesis",
+  "ntut-thesis",
 ];
 
 export const SCHOOL_PROFILE_BY_NAME = {
@@ -13,6 +20,13 @@ export const SCHOOL_PROFILE_BY_NAME = {
   國立陽明交通大學: "nycu-thesis",
   國立成功大學: "ncku-thesis",
   國立政治大學: "nccu-thesis",
+  國立中興大學: "nchu-thesis",
+  國立中山大學: "nsysu-thesis",
+  國立中央大學: "ncu-thesis",
+  國立中正大學: "ccu-thesis",
+  國立臺灣師範大學: "ntnu-thesis",
+  國立臺灣科技大學: "ntust-thesis",
+  國立臺北科技大學: "ntut-thesis",
 };
 
 export const PROFILE_HINT_LABEL = {
@@ -22,6 +36,13 @@ export const PROFILE_HINT_LABEL = {
   "nycu-thesis": "陽明交大 NYCU 參考預設",
   "ncku-thesis": "成大 NCKU 參考預設",
   "nccu-thesis": "政大 NCCU 參考預設",
+  "nchu-thesis": "中興 NCHU 參考預設",
+  "nsysu-thesis": "中山 NSYSU 參考預設",
+  "ncu-thesis": "中央 NCU 參考預設",
+  "ccu-thesis": "中正 CCU 參考預設",
+  "ntnu-thesis": "臺師大 NTNU 參考預設",
+  "ntust-thesis": "臺科大 NTUST 參考預設",
+  "ntut-thesis": "北科大 NTUT 參考預設",
 };
 
 export const FILE_RETENTION_NOTE =

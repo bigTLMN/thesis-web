@@ -1,0 +1,56 @@
+{
+  "id": "ntut-thesis",
+  "name": "北科大 NTUT 參考預設",
+  "description": "參考預設，可依系所規範微調。依據《國立臺北科技大學研究生論文撰寫規範書》：A4；上／左／右 2.5 cm、下 2.75 cm；中文標楷體、英文 Times New Roman；內文以 12 pt 為原則；行距以 1.5 倍為原則；章標題 20 pt、節標題等 18 pt。",
+  "page": {
+    "paper": "A4",
+    "width_mm": 210,
+    "height_mm": 297,
+    "margin_top_mm": 25,
+    "margin_bottom_mm": 27.5,
+    "margin_left_mm": 25,
+    "margin_right_mm": 25
+  },
+  "fonts": {
+    "eastAsia": "標楷體",
+    "ascii": "Times New Roman",
+    "hAnsi": "Times New Roman",
+    "cs": "Times New Roman"
+  },
+  "body": {
+    "size_pt": 12,
+    "line_spacing": 1.5,
+    "line_rule": "auto"
+  },
+  "headings": [
+    {
+      "level": 1,
+      "size_pt": 20,
+      "bold": true
+    },
+    {
+      "level": 2,
+      "size_pt": 18,
+      "bold": true
+    },
+    {
+      "level": 3,
+      "size_pt": 18,
+      "bold": true
+    }
+  ],
+  "sections": {
+    "front_page_fmt": "lowerRoman",
+    "body_page_fmt": "decimal",
+    "conservative": true
+  },
+  "captions": {
+    "figure_prefix": "圖",
+    "table_prefix": "表",
+    "require_space_after_number": false
+  },
+  "punct": {
+    "enabled": true,
+    "chinese_fullwidth": true
+  }
+}

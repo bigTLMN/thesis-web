@@ -50,6 +50,13 @@ from app.config import (
 )
 from app.db import connect, dumps, init_db, loads, row_to_dict, tx, utcnow
 from app.engine.demo import DEMO_FILENAME, build_demo_thesis_bytes
+from app.inquiries import (
+    SUCCESS_MESSAGE as INQUIRY_SUCCESS_MESSAGE,
+    check_inquiry_rate,
+    read_limited_body,
+    save_inquiry,
+    validate_inquiry,
+)
 from app.legal_pages import ABOUT_HTML, PRIVACY_HTML, TERMS_HTML
 from app.member_proxy import (
     clear_tmf_member_cookie,
@@ -385,6 +392,11 @@ def _spa_route_fallback_html(route: str) -> str:
             f'<div class="landing-plan-grid">{cards}</div>'
             "</section>"
             f'<p class="landing-more">{_PRICING_CTA}</p>'
+            '<section class="landing-block" id="pricing-inquiry" aria-labelledby="pricing-inquiry-title">'
+            '<h2 id="pricing-inquiry-title">客製學校格式／系所團體授權詢價</h2>'
+            '<p class="landing-block-lead">需要其他學校或系所的格式預設，或想為整個系所申請團體授權？'
+            "請在本頁填寫詢價表單（需啟用 JavaScript），或透過本站公開頁面所提供的網站資訊與管理者聯繫。</p>"
+            "</section>"
             f"{_SPA_INTERNAL_LINKS}"
             "</div></section></div>"
         )
@@ -1543,6 +1555,28 @@ async def billing_return_ecpay() -> RedirectResponse:
 @app.api_route("/api/billing/return/newebpay", methods=["GET", "POST"])
 async def billing_return_newebpay() -> RedirectResponse:
     return _billing_browser_return()
+
+
+@app.post("/api/pricing/inquiries", status_code=201)
+async def create_pricing_inquiry(request: Request) -> JSONResponse:
+    content_type = (request.headers.get("content-type") or "").lower()
+    if "application/json" not in content_type:
+        raise HTTPException(status_code=400, detail="請以 JSON 格式送出")
+    raw = await read_limited_body(request)
+    try:
+        payload = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        raise HTTPException(status_code=400, detail="請求格式不正確") from None
+    fields = validate_inquiry(payload)
+    check_inquiry_rate(client_ip(request))
+    if fields is None:
+        # 蜜罐欄位被填寫：視為自動程式，回覆相同成功訊息但不儲存。
+        return JSONResponse({"ok": True, "message": INQUIRY_SUCCESS_MESSAGE}, status_code=201)
+    inquiry_id = await run_in_threadpool(save_inquiry, fields)
+    return JSONResponse(
+        {"ok": True, "id": inquiry_id, "message": INQUIRY_SUCCESS_MESSAGE},
+        status_code=201,
+    )
 
 
 @app.post("/api/oral/generate")
