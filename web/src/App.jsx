@@ -14,6 +14,7 @@ import { FILE_RETENTION_NOTE } from "./landing/landingData.js";
 import NdltdSearchPanel from "./NdltdSearchPanel.jsx";
 import OralPanel from "./OralPanel.jsx";
 import OrdersPanel from "./OrdersPanel.jsx";
+import PricingInquiryForm from "./PricingInquiryForm.jsx";
 import UnlockPanel from "./UnlockPanel.jsx";
 import { readPresetQuery, readSchoolQuery, resolvePresetQuery, resolveSchoolPreset } from "./schoolPreset.js";
 
@@ -1425,6 +1426,7 @@ export default function App() {
             {error ? <div className="banner banner-error">{error}</div> : null}
             <LandingSections onSelectPlan={startCheckout} busy={busy || payBusy} showIntro={false} paymentsEnabled={paymentsEnabled} />
             <OrdersPanel orders={orders} job={job} payBusy={payBusy} onBindOrder={bindUnfulfilledOrder} />
+            <PricingInquiryForm />
             {paymentsEnabled && pendingOrder && (pendingOrder.provider === "mock" || billingProvider === "mock") ? (
               <div className="landing-checkout">
                 <h2>模擬付款</h2>

@@ -16,6 +16,13 @@ BUILTIN_ORDER = (
     "nycu-thesis",
     "ncku-thesis",
     "nccu-thesis",
+    "nchu-thesis",
+    "nsysu-thesis",
+    "ncu-thesis",
+    "ccu-thesis",
+    "ntnu-thesis",
+    "ntust-thesis",
+    "ntut-thesis",
 )
 _PROFILE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$")
 

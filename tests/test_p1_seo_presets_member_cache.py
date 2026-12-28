@@ -31,6 +31,13 @@ PRESET_SCHOOLS = {
     "s-49e723ff7d": ("國立陽明交通大學", "nycu-thesis"),
     "s-3e8543a46f": ("國立成功大學", "ncku-thesis"),
     "s-cfc3a11013": ("國立政治大學", "nccu-thesis"),
+    "s-d5682a8e7a": ("國立中興大學", "nchu-thesis"),
+    "s-469ca9522e": ("國立中山大學", "nsysu-thesis"),
+    "s-4839488f8f": ("國立中央大學", "ncu-thesis"),
+    "s-303332e232": ("國立中正大學", "ccu-thesis"),
+    "s-4ff7672c96": ("國立臺灣師範大學", "ntnu-thesis"),
+    "s-8913280648": ("國立臺灣科技大學", "ntust-thesis"),
+    "s-3ab6d1b578": ("國立臺北科技大學", "ntut-thesis"),
 }
 SCHOOL_URLS_SHA256 = "8e2534658872f2f38561e24b19ac61b7b01e6adb75a8e29c87e749f081c2e596"
 SECTION_RE = re.compile(r'<section id="school-format-preset".*?</section>', re.S)
@@ -90,7 +97,7 @@ def test_other_subpage_suffixes_unchanged(client, repo_pages):
 def test_preset_mapping_matches_repo_profiles_and_frontend():
     repo_ids = {p.stem for p in (ROOT / "profiles").glob("*.json")} - {"tw-thesis-default"}
     assert set(school_preset.SCHOOL_PRESET_BY_NAME.values()) == repo_ids
-    assert len(repo_ids) == 5
+    assert len(repo_ids) == 12
     block = re.search(r"SCHOOL_PROFILE_BY_NAME = \{(.*?)\}", SCHOOL_JS.read_text(encoding="utf-8"), re.S).group(1)
     frontend = dict(re.findall(r'(\S+): "([^"]+)"', block))
     assert frontend == school_preset.SCHOOL_PRESET_BY_NAME

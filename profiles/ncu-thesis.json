@@ -1,0 +1,56 @@
+{
+  "id": "ncu-thesis",
+  "name": "中央 NCU 參考預設",
+  "description": "參考預設，可依系所規範微調。依據《國立中央大學學位論文撰寫體例參考》：A4；上／下 2.5 cm、左 3.0 cm、右 2.0 cm；行距為間隔 1.5 或 2 行，此處以 1.5 倍行距作為檢查參考；字型與內文字級未統一規定，先用中文標楷體、英文 Times New Roman、12 pt；標題字級未統一規定，先用 18／16／14 pt 粗體。",
+  "page": {
+    "paper": "A4",
+    "width_mm": 210,
+    "height_mm": 297,
+    "margin_top_mm": 25,
+    "margin_bottom_mm": 25,
+    "margin_left_mm": 30,
+    "margin_right_mm": 20
+  },
+  "fonts": {
+    "eastAsia": "標楷體",
+    "ascii": "Times New Roman",
+    "hAnsi": "Times New Roman",
+    "cs": "Times New Roman"
+  },
+  "body": {
+    "size_pt": 12,
+    "line_spacing": 1.5,
+    "line_rule": "auto"
+  },
+  "headings": [
+    {
+      "level": 1,
+      "size_pt": 18,
+      "bold": true
+    },
+    {
+      "level": 2,
+      "size_pt": 16,
+      "bold": true
+    },
+    {
+      "level": 3,
+      "size_pt": 14,
+      "bold": true
+    }
+  ],
+  "sections": {
+    "front_page_fmt": "lowerRoman",
+    "body_page_fmt": "decimal",
+    "conservative": true
+  },
+  "captions": {
+    "figure_prefix": "圖",
+    "table_prefix": "表",
+    "require_space_after_number": false
+  },
+  "punct": {
+    "enabled": true,
+    "chinese_fullwidth": true
+  }
+}

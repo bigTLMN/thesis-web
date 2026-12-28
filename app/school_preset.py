@@ -8,13 +8,20 @@ from typing import Any
 
 from app.engine.profile import load_builtin
 
-# 只對應 repo 內既有的五校參考預設；規格數值一律從 profiles/*.json 讀取。
+# 只對應 repo 內既有的各校參考預設；規格數值一律從 profiles/*.json 讀取。
 SCHOOL_PRESET_BY_NAME: dict[str, str] = {
     "國立臺灣大學": "ntu-thesis",
     "國立清華大學": "nthu-thesis",
     "國立陽明交通大學": "nycu-thesis",
     "國立成功大學": "ncku-thesis",
     "國立政治大學": "nccu-thesis",
+    "國立中興大學": "nchu-thesis",
+    "國立中山大學": "nsysu-thesis",
+    "國立中央大學": "ncu-thesis",
+    "國立中正大學": "ccu-thesis",
+    "國立臺灣師範大學": "ntnu-thesis",
+    "國立臺灣科技大學": "ntust-thesis",
+    "國立臺北科技大學": "ntut-thesis",
 }
 
 PRESET_SECTION_ID = "school-format-preset"
