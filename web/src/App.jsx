@@ -2048,10 +2048,15 @@ export default function App() {
       ) : null}
       {!job ? (
         <footer className="site-footer">
+          <a href="/">免費健檢</a>
+          <a href="/guide">使用說明</a>
+          <a href="/pricing">價格與訂單</a>
+          <a href="/oral">口試練習</a>
+          <a href="/schools/">論文資料庫</a>
+          <a href="/topics/">論文主題</a>
           <a href="/about">關於本站</a>
           <a href="/privacy">隱私權說明</a>
           <a href="/terms">服務條款</a>
-          <a href="/schools/">論文資料庫</a>
         </footer>
       ) : null}
     </div>

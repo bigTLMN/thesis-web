@@ -13,13 +13,15 @@ footer { padding: 32px 20px 48px; color: #5a5a5c; font-size: 14px; }
 """
 
 
-def _render(title: str, body: str) -> str:
+def _render(title: str, body: str, path: str) -> str:
+    canonical = f"https://thesis.tmfdesk.com{path}"
     return f"""<!doctype html>
 <html lang="zh-Hant">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}｜論文格式健檢</title>
+    <link rel="canonical" href="{canonical}" />
     <meta name="robots" content="noindex" />
     <link rel="icon" href="/favicon.ico" />
     <link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png" />
@@ -71,6 +73,7 @@ PRIVACY_HTML = _render(
       <h2>聯絡方式</h2>
       <p>若對資料處理有疑問，請透過本站公開頁面所提供的網站資訊與管理者聯繫。</p>
     """,
+    "/privacy",
 )
 
 TERMS_HTML = _render(
@@ -95,6 +98,7 @@ TERMS_HTML = _render(
       <h2>條款更新</h2>
       <p>本站可能更新本頁說明。更新後繼續使用，即表示你了解新的內容。</p>
     """,
+    "/terms",
 )
 
 ABOUT_HTML = _render(
@@ -113,4 +117,5 @@ ABOUT_HTML = _render(
       <h2>資料來源</h2>
       <p>論文統計頁整理自國家圖書館公開書目資料，僅提供書目資訊，不提供論文全文。</p>
     """,
+    "/about",
 )
