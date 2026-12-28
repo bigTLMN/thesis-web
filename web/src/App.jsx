@@ -15,7 +15,7 @@ import NdltdSearchPanel from "./NdltdSearchPanel.jsx";
 import OralPanel from "./OralPanel.jsx";
 import OrdersPanel from "./OrdersPanel.jsx";
 import UnlockPanel from "./UnlockPanel.jsx";
-import { readSchoolQuery, resolveSchoolPreset } from "./schoolPreset.js";
+import { readPresetQuery, readSchoolQuery, resolvePresetQuery, resolveSchoolPreset } from "./schoolPreset.js";
 
 const STATUS_LABEL = {
   queued: "排隊中",
@@ -418,7 +418,8 @@ export default function App() {
   }
   async function applySchoolQuery(profileList) {
     if (urlProfileAppliedRef.current) return;
-    const raw = readSchoolQuery();
+    const presetRaw = readPresetQuery();
+    const raw = presetRaw || readSchoolQuery();
     if (!raw) return;
     let nameMap = {};
     if (/^s-[0-9a-f]+$/i.test(raw)) {
@@ -430,7 +431,9 @@ export default function App() {
       }
     }
     if (urlProfileAppliedRef.current) return;
-    const resolved = resolveSchoolPreset(raw, nameMap, profileList || []);
+    const resolved = presetRaw
+      ? resolvePresetQuery(presetRaw, profileList || [])
+      : resolveSchoolPreset(raw, nameMap, profileList || []);
     if (!resolved) return;
     if (urlProfileAppliedRef.current) return;
     urlProfileAppliedRef.current = true;
