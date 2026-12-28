@@ -2700,3 +2700,48 @@ input[type="file"] {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* 健檢結果分享 */
+.result-share {
+  border: 1px solid var(--line, #e3e8ef);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin: 10px 0;
+  background: #fff;
+  max-width: 100%;
+}
+.result-share-head h3 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+.result-share-note {
+  margin: 0 0 10px;
+  color: #5f6b7a;
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+.result-share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.result-share-actions .btn {
+  max-width: 100%;
+}
+.result-share-feedback {
+  margin: 8px 0 0;
+  min-height: 1.2em;
+  font-size: 0.9rem;
+  color: #15803d;
+  overflow-wrap: anywhere;
+}
+.result-share-feedback:empty {
+  margin: 0;
+  min-height: 0;
+}
+.landing-school-format-link {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}

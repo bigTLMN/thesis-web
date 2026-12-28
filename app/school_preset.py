@@ -24,6 +24,11 @@ SCHOOL_PRESET_BY_NAME: dict[str, str] = {
     "國立臺北科技大學": "ntut-thesis",
 }
 
+# 學校參考預設 id -> 可讀網址格式檢查頁 slug（/formats/<slug>/）。
+FORMAT_SLUG_BY_PRESET: dict[str, str] = {
+    preset_id: preset_id.removesuffix("-thesis") for preset_id in SCHOOL_PRESET_BY_NAME.values()
+}
+
 PRESET_SECTION_ID = "school-format-preset"
 PRESET_STYLE_ID = "school-format-preset-style"
 PRESET_CSS = (
@@ -36,6 +41,7 @@ PRESET_CSS = (
     f"#{PRESET_SECTION_ID} .preset-item{{background:#f4f7fc;border-radius:8px;padding:10px 12px;min-width:0}}"
     f"#{PRESET_SECTION_ID} dt{{color:#5f6b7a;font-size:.85rem}}"
     f"#{PRESET_SECTION_ID} dd{{margin:2px 0 0;font-weight:600;overflow-wrap:anywhere}}"
+    f"#{PRESET_SECTION_ID} .preset-format-link{{margin:10px 0 0;overflow-wrap:anywhere}}"
     "</style>"
 )
 
@@ -135,5 +141,17 @@ def render_school_preset(school_name: str) -> str:
         f"<dl>{items}</dl>"
         f'<a class="btn" data-preset-apply="{esc(preset_id)}" href="{esc(preset_href(preset_id))}">'
         f"一鍵套用{esc(label)}開始健檢</a>"
-        "</section>"
+        + _format_page_link(preset_id, school_name)
+        + "</section>"
+    )
+
+
+def _format_page_link(preset_id: str, school_name: str) -> str:
+    slug = FORMAT_SLUG_BY_PRESET.get(preset_id)
+    if not slug:
+        return ""
+    esc = html_lib.escape
+    return (
+        f'<p class="preset-format-link"><a href="/formats/{esc(slug)}/">'
+        f"查看{esc(school_name)}論文格式檢查頁</a></p>"
     )

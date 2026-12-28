@@ -11,6 +11,7 @@ from fastapi import Request
 from fastapi.responses import Response
 
 from app.config import ROOT
+from app.format_pages import sitemap_format_urls
 
 SITE_ORIGIN = "https://thesis.tmfdesk.com"
 SITEMAP_URL = f"{SITE_ORIGIN}/sitemap.xml"
@@ -41,6 +42,10 @@ SITEMAP_XML = (
     + _sitemap_url_block(f"{SITE_ORIGIN}/oral", "weekly", "0.7")
     + _sitemap_url_block(f"{SITE_ORIGIN}/schools/", "weekly", "0.8")
     + _sitemap_url_block(f"{SITE_ORIGIN}/topics/", "weekly", "0.8")
+    + "".join(
+        _sitemap_url_block(url, "weekly", "0.7" if url.endswith("/formats/") else "0.8")
+        for url in sitemap_format_urls()
+    )
     + "</urlset>\n"
 )
 

@@ -50,6 +50,13 @@ from app.config import (
 )
 from app.db import connect, dumps, init_db, loads, row_to_dict, tx, utcnow
 from app.engine.demo import DEMO_FILENAME, build_demo_thesis_bytes
+from app.events import (
+    check_event_rate,
+    read_limited_event_body,
+    save_event,
+    validate_event,
+)
+from app.format_pages import FORMAT_SLUGS, render_format_page, render_formats_index
 from app.inquiries import (
     SUCCESS_MESSAGE as INQUIRY_SUCCESS_MESSAGE,
     check_inquiry_rate,
@@ -1651,6 +1658,57 @@ async def member_me_proxy(request: Request) -> Response:
 @app.api_route("/api/billing/newebpay/{path:path}", methods=["GET", "POST"])
 async def member_newebpay_proxy(request: Request, path: str) -> Response:
     return await proxy_to_member_service(request)
+
+
+
+def _formats_redirect(request: Request, url: str) -> RedirectResponse:
+    query = request.url.query
+    if query:
+        url = f"{url}?{query}"
+    return RedirectResponse(url=url, status_code=301)
+
+
+@app.api_route("/formats", methods=["GET", "HEAD"])
+def formats_redirect(request: Request) -> RedirectResponse:
+    return _formats_redirect(request, "/formats/")
+
+
+@app.api_route("/formats/", methods=["GET", "HEAD"])
+def formats_index(request: Request) -> Response:
+    return conditional_public_response(
+        request, render_formats_index(), "text/html; charset=utf-8", _PUBLIC_HTML_CACHE
+    )
+
+
+@app.api_route("/formats/{slug}", methods=["GET", "HEAD"])
+def format_page_redirect(request: Request, slug: str) -> RedirectResponse:
+    if slug not in FORMAT_SLUGS:
+        raise HTTPException(status_code=404, detail="找不到頁面")
+    return _formats_redirect(request, f"/formats/{slug}/")
+
+
+@app.api_route("/formats/{slug}/", methods=["GET", "HEAD"])
+def format_page(request: Request, slug: str) -> Response:
+    html = render_format_page(slug) if slug in FORMAT_SLUGS else None
+    if html is None:
+        raise HTTPException(status_code=404, detail="找不到頁面")
+    return conditional_public_response(request, html, "text/html; charset=utf-8", _PUBLIC_HTML_CACHE)
+
+
+@app.post("/api/events", status_code=202)
+async def create_site_event(request: Request) -> JSONResponse:
+    content_type = (request.headers.get("content-type") or "").lower()
+    if "application/json" not in content_type:
+        raise HTTPException(status_code=400, detail="請以 JSON 格式送出")
+    raw = await read_limited_event_body(request)
+    try:
+        payload = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        raise HTTPException(status_code=400, detail="請求格式不正確") from None
+    fields = validate_event(payload, request)
+    check_event_rate(client_ip(request))
+    await run_in_threadpool(save_event, fields)
+    return JSONResponse({"ok": True}, status_code=202)
 
 
 register_page_routes(app)

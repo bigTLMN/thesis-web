@@ -32,9 +32,17 @@ export default function LandingSections({
             <li key={school.id}>
               <h3>{school.name}</h3>
               <p>{school.note}</p>
+              {school.formatSlug ? (
+                <a className="landing-school-format-link" href={`/formats/${school.formatSlug}/`}>
+                  {school.name}論文格式檢查
+                </a>
+              ) : null}
             </li>
           ))}
         </ul>
+        <p className="landing-block-lead">
+          <a href="/formats/">查看各校論文格式檢查頁</a>
+        </p>
       </section>
 
       <section className="landing-block" aria-labelledby="landing-example-title">
