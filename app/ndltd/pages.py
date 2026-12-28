@@ -45,9 +45,33 @@ _PRODUCT_INTERNAL_LINKS = (
     '<a href="/guide">使用說明</a>'
     '<a href="/pricing">價格與訂單</a>'
     '<a href="/oral">口試練習</a>'
+    '<a href="/schools/">論文資料庫</a>'
     '<a href="/topics/">論文主題</a>'
     '<a href="/#upload">免費健檢</a>'
     "</nav>"
+)
+_RELATED_STYLE_ID = "gsc-b2-related-style"
+_RELATED_CSS = (
+    f'<style id="{_RELATED_STYLE_ID}">'
+    "#product-internal-links,#spa-internal-links{display:flex;flex-wrap:wrap;gap:8px 14px;"
+    "max-width:100%;margin:12px 0}"
+    "#related-topics,#related-schools,#related-topic-neighbors{max-width:100%;margin:16px 0}"
+    "#related-topics ul,#related-schools ul,#related-topic-neighbors ul{display:flex;flex-wrap:wrap;"
+    "gap:8px 14px;list-style:none;padding:0;margin:8px 0 0;max-width:100%}"
+    "#related-topics a,#related-schools a,#related-topic-neighbors a,#product-internal-links a,"
+    "#related-topics .related-more,#related-schools .related-more{"
+    "overflow-wrap:anywhere;word-break:break-word}"
+    "#related-topics h2,#related-schools h2,#related-topic-neighbors h2{"
+    "margin:0 0 4px;font-size:1.15rem;overflow-wrap:anywhere}"
+    "</style>"
+)
+_HOT_SCHOOL_TABLE_RE = re.compile(
+    r"(<h3>\s*熱門學校\s*</h3>.*?<tbody>)(.*?)(</tbody>)",
+    re.I | re.S,
+)
+_HOT_SCHOOL_NAME_RE = re.compile(
+    r"(<td\b[^>]*>)(\s*)([^<]+?)(\s*)(</td>)",
+    re.I,
 )
 _FOOTER_CLOSE_RE = re.compile(r"</footer\s*>", re.I)
 _BODY_CLOSE_RE = re.compile(r"</body\s*>", re.I)
@@ -123,9 +147,15 @@ _SCHOOL_HEADING_CUTOFFS = (
     "博碩士論文",
 )
 _school_name_cache: tuple[str, float, dict[str, str]] | None = None
+_school_name_to_sid_cache: tuple[str, float, dict[str, str]] | None = None
+_topic_catalog_cache: tuple[str, float, list[tuple[str, str]]] | None = None
 _topic_rank_cache: tuple[str, float, dict[str, int], int] | None = None
 _sitemap_cache: dict[str, bytes] = {}
 _sitemap_lock = threading.Lock()
+_page_cache_lock = threading.Lock()
+_topic_catalog_lock = _page_cache_lock
+_TOPIC_CATALOG_PREFIX = 8000
+_SCHOOL_NAME_PREFIX = 12000
 _SITEMAP_FALLBACK_URLSET = (
     '<?xml version="1.0" encoding="UTF-8"?>\n'
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
@@ -201,6 +231,11 @@ def _topic_html_exists(slug: str) -> bool:
     if root is None:
         return False
     return safe_file(root, "topics", f"{slug}.html") is not None
+
+
+def _read_text_prefix(path: Path, limit: int) -> str:
+    with path.open(encoding="utf-8") as handle:
+        return handle.read(limit)
 
 
 def _rewrite_trends_href(url: str) -> str:
@@ -315,27 +350,392 @@ def school_name_map() -> dict[str, str]:
     cached = _school_name_cache
     if cached and cached[0] == key and cached[1] == stamp:
         return cached[2]
-    mapping: dict[str, str] = {}
-    if schools_dir.is_dir():
-        try:
-            children = list(schools_dir.iterdir())
-        except OSError:
-            children = []
-        for child in children:
+    with _page_cache_lock:
+        cached = _school_name_cache
+        if cached and cached[0] == key and cached[1] == stamp:
+            return cached[2]
+        mapping: dict[str, str] = {}
+        if schools_dir.is_dir():
             try:
-                if not child.is_dir() or not SCHOOL_RE.fullmatch(child.name):
+                children = list(schools_dir.iterdir())
+            except OSError:
+                children = []
+            for child in children:
+                try:
+                    if not child.is_dir() or not SCHOOL_RE.fullmatch(child.name):
+                        continue
+                    index = child / "index.html"
+                    if not index.is_file():
+                        continue
+                    snippet = _read_text_prefix(index, _SCHOOL_NAME_PREFIX)
+                    name = parse_school_name_from_html(snippet)
+                    if name:
+                        mapping[child.name] = name
+                except Exception:
                     continue
-                index = child / "index.html"
-                if not index.is_file():
-                    continue
-                snippet = index.read_text(encoding="utf-8")[:12000]
-                name = parse_school_name_from_html(snippet)
-                if name:
-                    mapping[child.name] = name
-            except Exception:
+        _school_name_cache = (key, stamp, mapping)
+        return mapping
+
+
+def _normalize_school_name(name: str) -> str:
+    return re.sub(r"\s+", "", (name or "").replace("臺", "台")).strip()
+
+
+def school_name_to_sid() -> dict[str, str]:
+    global _school_name_to_sid_cache
+    mapping = school_name_map()
+    root = _resolved_root()
+    key = str(root) if root is not None else ""
+    cached_names = _school_name_cache
+    stamp = cached_names[1] if cached_names and cached_names[0] == key else 0.0
+    cached = _school_name_to_sid_cache
+    if cached and cached[0] == key and cached[1] == stamp:
+        return cached[2]
+    with _page_cache_lock:
+        cached_names = _school_name_cache
+        stamp = cached_names[1] if cached_names and cached_names[0] == key else 0.0
+        cached = _school_name_to_sid_cache
+        if cached and cached[0] == key and cached[1] == stamp:
+            return cached[2]
+        reverse: dict[str, str] = {}
+        for sid, name in mapping.items():
+            if not name:
                 continue
-    _school_name_cache = (key, stamp, mapping)
-    return mapping
+            reverse[name] = sid
+            reverse[_normalize_school_name(name)] = sid
+            reverse[name.replace("臺", "台")] = sid
+            reverse[name.replace("台", "臺")] = sid
+        _school_name_to_sid_cache = (key, stamp, reverse)
+        return reverse
+
+
+def _canonical_topic_is_public(slug: str) -> bool:
+    return bool(slug) and slug not in TOPIC_REDIRECTS and _topic_html_exists(slug)
+
+
+def canonical_topic_catalog() -> list[tuple[str, str]]:
+    global _topic_catalog_cache
+    root = _resolved_root()
+    if root is None:
+        return []
+    topics_dir = root / "topics"
+    manifest_path = topics_dir / "manifest-topics.json"
+    try:
+        stamp = topics_dir.stat().st_mtime if topics_dir.is_dir() else 0.0
+        if manifest_path.is_file():
+            stamp = max(stamp, manifest_path.stat().st_mtime)
+    except OSError:
+        stamp = 0.0
+    key = str(root)
+    cached = _topic_catalog_cache
+    if cached and cached[0] == key and cached[1] == stamp:
+        return cached[2]
+    with _topic_catalog_lock:
+        cached = _topic_catalog_cache
+        if cached and cached[0] == key and cached[1] == stamp:
+            return cached[2]
+        slugs: list[str] = []
+        if manifest_path.is_file():
+            try:
+                payload = json.loads(manifest_path.read_text(encoding="utf-8"))
+                raw_pages = payload.get("topic_pages") if isinstance(payload, dict) else None
+                if isinstance(raw_pages, list):
+                    slugs = [str(item).strip() for item in raw_pages if str(item).strip()]
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError):
+                slugs = []
+        if not slugs and topics_dir.is_dir():
+            try:
+                slugs = sorted(
+                    path.stem
+                    for path in topics_dir.glob("*.html")
+                    if path.name != "index.html" and TOPIC_RE.fullmatch(path.stem)
+                )
+            except OSError:
+                slugs = []
+        catalog: list[tuple[str, str]] = []
+        seen: set[str] = set()
+        for slug in slugs:
+            if slug in seen or not _canonical_topic_is_public(slug):
+                continue
+            seen.add(slug)
+            keyword = TOPIC_DISPLAY_CASING.get(slug, slug)
+            path = safe_file(root, "topics", f"{slug}.html")
+            if path is not None:
+                try:
+                    snippet = _read_text_prefix(path, _TOPIC_CATALOG_PREFIX)
+                    extracted = _topic_keyword_from_html(snippet)
+                    if extracted:
+                        keyword = extracted
+                except (OSError, UnicodeDecodeError):
+                    pass
+            catalog.append((slug, keyword))
+        _topic_catalog_cache = (key, stamp, catalog)
+        return catalog
+
+
+def _inject_related_style(html: str) -> str:
+    if _RELATED_STYLE_ID in html:
+        return html
+    if "</head>" in html:
+        return html.replace("</head>", _RELATED_CSS + "</head>", 1)
+    if "</HEAD>" in html:
+        return html.replace("</HEAD>", _RELATED_CSS + "</HEAD>", 1)
+    return html
+
+
+def _insert_before_main_end(html: str, snippet: str) -> str:
+    if "</main>" in html:
+        return html.replace("</main>", snippet + "</main>", 1)
+    if _FOOTER_CLOSE_RE.search(html):
+        return _FOOTER_CLOSE_RE.sub(snippet + "</footer>", html, count=1)
+    if _BODY_CLOSE_RE.search(html):
+        return _BODY_CLOSE_RE.sub(snippet + "</body>", html, count=1)
+    return html + snippet
+
+
+def _topic_display_name(slug: str, keyword: str) -> str:
+    return TOPIC_DISPLAY_CASING.get(slug, keyword or slug)
+
+
+def _keyword_appears_in_text(keyword: str, text: str, lowered: str) -> bool:
+    needle = (keyword or "").strip()
+    if len(needle) < 2:
+        return False
+    if needle.isascii():
+        return needle.lower() in lowered
+    return needle in text
+
+
+def _related_topics_for_school_html(html: str) -> tuple[list[tuple[str, str]], bool]:
+    catalog = canonical_topic_catalog()
+    if not catalog:
+        return [], True
+    text = _plain_text(html)
+    lowered = text.lower()
+    matched: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    ranked = sorted(catalog, key=lambda item: len(item[1] or ""), reverse=True)
+    for slug, keyword in ranked:
+        if slug in seen:
+            continue
+        if _keyword_appears_in_text(keyword, text, lowered):
+            matched.append((slug, keyword))
+            seen.add(slug)
+        if len(matched) >= 8:
+            break
+    if matched:
+        return matched[:8], False
+    return catalog[:6], True
+
+
+def _school_name_variants(name: str) -> tuple[str, ...]:
+    raw = (name or "").strip()
+    if not raw:
+        return ()
+    variants = [raw, raw.replace("臺", "台"), raw.replace("台", "臺"), _normalize_school_name(raw)]
+    unique: list[str] = []
+    seen: set[str] = set()
+    for item in variants:
+        if item and item not in seen and len(item) >= 2:
+            unique.append(item)
+            seen.add(item)
+    return tuple(unique)
+
+
+def _related_schools_for_topic_html(html: str) -> tuple[list[tuple[str, str]], bool]:
+    name_to_sid = school_name_to_sid()
+    sid_to_name = school_name_map()
+    found: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    blob = html or ""
+    text = _plain_text(blob)
+
+    def add_sid(sid: str, fallback_name: str = "") -> None:
+        if not sid or sid in seen or not SCHOOL_RE.fullmatch(sid):
+            return
+        seen.add(sid)
+        found.append((sid, sid_to_name.get(sid) or fallback_name or sid))
+
+    def add_name(raw_name: str) -> None:
+        name = _plain_text(raw_name)
+        if not name:
+            return
+        sid = (
+            name_to_sid.get(name)
+            or name_to_sid.get(_normalize_school_name(name))
+            or name_to_sid.get(name.replace("臺", "台"))
+            or name_to_sid.get(name.replace("台", "臺"))
+        )
+        if sid:
+            add_sid(sid, name)
+
+    table = _HOT_SCHOOL_TABLE_RE.search(blob)
+    if table:
+        for cell in re.findall(r"<td\b[^>]*>(.*?)</td>", table.group(2), flags=re.I | re.S):
+            add_name(cell)
+            if len(found) >= 10:
+                break
+    if len(found) < 10:
+        names = sorted({name for name in sid_to_name.values() if name}, key=len, reverse=True)
+        for name in names:
+            if len(found) >= 10:
+                break
+            if any(variant in blob or variant in text for variant in _school_name_variants(name)):
+                add_name(name)
+    if found:
+        return found[:10], False
+    fallback = [(sid, name) for sid, name in sorted(sid_to_name.items()) if SCHOOL_RE.fullmatch(sid)][:6]
+    return fallback, True
+
+
+def _link_hot_school_names(html: str) -> str:
+    name_to_sid = school_name_to_sid()
+    if not name_to_sid:
+        return html
+
+    def replace_table(match: re.Match[str]) -> str:
+        body = match.group(2)
+
+        def replace_cell(cell_match: re.Match[str]) -> str:
+            inner = cell_match.group(3)
+            if "<a " in inner.lower() or "<a>" in inner.lower():
+                return cell_match.group(0)
+            name = _plain_text(inner)
+            sid = name_to_sid.get(name) or name_to_sid.get(_normalize_school_name(name))
+            if not sid:
+                return cell_match.group(0)
+            href = f"/schools/{sid}/"
+            linked = f'<a href="{href}">{html_lib.escape(name)}</a>'
+            return f"{cell_match.group(1)}{cell_match.group(2)}{linked}{cell_match.group(4)}{cell_match.group(5)}"
+
+        updated = _HOT_SCHOOL_NAME_RE.sub(replace_cell, body)
+        return match.group(1) + updated + match.group(3)
+
+    return _HOT_SCHOOL_TABLE_RE.sub(replace_table, html, count=1)
+
+
+def _related_topics_block(items: list[tuple[str, str]], heading: str = "相關主題") -> str:
+    links = "".join(
+        f'<li><a href="/topics/{html_lib.escape(slug, quote=True)}.html">'
+        f"{html_lib.escape(_topic_display_name(slug, keyword))}</a></li>"
+        for slug, keyword in items
+        if _canonical_topic_is_public(slug)
+    )
+    if not links:
+        links = '<li><a href="/topics/">論文主題總覽</a></li>'
+    return (
+        f'<section id="related-topics" aria-label="{html_lib.escape(heading, quote=True)}">'
+        f"<h2>{html_lib.escape(heading)}</h2>"
+        f"<ul>{links}</ul>"
+        '<p class="related-more"><a href="/topics/">查看全部論文主題</a></p>'
+        "</section>"
+    )
+
+
+def _related_schools_block(items: list[tuple[str, str]], heading: str = "相關學校") -> str:
+    links = "".join(
+        f'<li><a href="/schools/{html_lib.escape(sid, quote=True)}/">{html_lib.escape(name)}</a></li>'
+        for sid, name in items
+        if SCHOOL_RE.fullmatch(sid)
+    )
+    if not links:
+        links = '<li><a href="/schools/">論文資料庫</a></li>'
+    return (
+        f'<section id="related-schools" aria-label="{html_lib.escape(heading, quote=True)}">'
+        f"<h2>{html_lib.escape(heading)}</h2>"
+        f"<ul>{links}</ul>"
+        '<p class="related-more"><a href="/schools/">查看全臺學校論文資料庫</a></p>'
+        "</section>"
+    )
+
+
+def _topic_keyword_similarity(left: str, right: str) -> int:
+    a = (left or "").strip()
+    b = (right or "").strip()
+    if not a or not b:
+        return 0
+    a_cmp = a.lower() if a.isascii() else a
+    b_cmp = b.lower() if b.isascii() else b
+    if a_cmp == b_cmp:
+        return 0
+    score = 0
+    if len(a_cmp) >= 2 and len(b_cmp) >= 2 and (a_cmp in b_cmp or b_cmp in a_cmp):
+        score += 100 + min(len(a_cmp), len(b_cmp))
+    if len(a_cmp) >= 2 and len(b_cmp) >= 2:
+        grams_a = {a_cmp[i : i + 2] for i in range(len(a_cmp) - 1)}
+        grams_b = {b_cmp[i : i + 2] for i in range(len(b_cmp) - 1)}
+        score += len(grams_a & grams_b)
+    return score
+
+
+def _neighbor_topics_block(slug: str) -> str:
+    catalog = canonical_topic_catalog()
+    current_keyword = ""
+    for item_slug, keyword in catalog:
+        if item_slug == slug:
+            current_keyword = keyword
+            break
+    scored: list[tuple[int, str, str]] = []
+    others: list[tuple[str, str]] = []
+    for item_slug, keyword in catalog:
+        if item_slug == slug or not _canonical_topic_is_public(item_slug):
+            continue
+        others.append((item_slug, keyword))
+        score = _topic_keyword_similarity(current_keyword, keyword)
+        if score > 0:
+            scored.append((score, item_slug, keyword))
+    scored.sort(key=lambda item: (-item[0], item[1]))
+    items = [(item_slug, keyword) for _score, item_slug, keyword in scored[:6]]
+    if len(items) < 6:
+        seen = {item_slug for item_slug, _keyword in items}
+        for item_slug, keyword in others:
+            if item_slug in seen:
+                continue
+            items.append((item_slug, keyword))
+            seen.add(item_slug)
+            if len(items) >= 6:
+                break
+    if not items:
+        return ""
+    links = "".join(
+        f'<li><a href="/topics/{html_lib.escape(item_slug, quote=True)}.html">'
+        f"{html_lib.escape(_topic_display_name(item_slug, keyword))}</a></li>"
+        for item_slug, keyword in items
+        if _canonical_topic_is_public(item_slug)
+    )
+    if not links:
+        return ""
+    return (
+        '<section id="related-topic-neighbors" aria-label="更多論文主題">'
+        "<h2>更多論文主題</h2>"
+        f"<ul>{links}</ul>"
+        "</section>"
+    )
+
+
+def _inject_school_related_topics(html: str) -> str:
+    html = _inject_related_style(html)
+    if 'id="related-topics"' in html:
+        return html
+    items, fallback = _related_topics_for_school_html(html)
+    heading = "熱門主題" if fallback else "相關主題"
+    return _insert_before_main_end(html, _related_topics_block(items, heading=heading))
+
+
+def _inject_topic_related_schools(html: str) -> str:
+    html = _inject_related_style(html)
+    html = _link_hot_school_names(html)
+    snippet = ""
+    if 'id="related-schools"' not in html:
+        items, fallback = _related_schools_for_topic_html(html)
+        heading = "學校論文資料庫" if fallback else "相關學校"
+        snippet += _related_schools_block(items, heading=heading)
+    if 'id="related-topic-neighbors"' not in html:
+        slug = _canonical_topic_slug(html)
+        snippet += _neighbor_topics_block(slug)
+    if snippet:
+        html = _insert_before_main_end(html, snippet)
+    return html
 
 
 def _school_name_for_page(html: str, kind: str, school_id: str | None) -> str:
@@ -482,6 +882,15 @@ def _filter_deprecated_topic_rows(html: str) -> str:
 
     html = re.sub(r"<li\b[^>]*>.*?</li>", keep_li, html, flags=re.I | re.S)
     return html
+
+
+def clear_page_caches() -> None:
+    global _school_name_cache, _school_name_to_sid_cache, _topic_catalog_cache, _topic_rank_cache
+    with _page_cache_lock:
+        _school_name_cache = None
+        _school_name_to_sid_cache = None
+        _topic_catalog_cache = None
+        _topic_rank_cache = None
 
 
 def clear_sitemap_cache() -> None:
@@ -1214,6 +1623,15 @@ def rewrite_html(html: str, kind: str, school_id: str | None = None) -> str:
     except Exception:
         pass
     try:
+        if kind == "school":
+            html = _inject_school_related_topics(html)
+        elif kind == "topic":
+            html = _inject_topic_related_schools(html)
+        elif kind in {"overview", "topics", "department"}:
+            html = _inject_related_style(html)
+    except Exception:
+        pass
+    try:
         html = _inject_product_internal_links(html)
     except Exception:
         return html
@@ -1321,6 +1739,16 @@ def register_page_routes(app: FastAPI) -> None:
     def topics_index_html() -> RedirectResponse:
         return RedirectResponse(url="/topics/", status_code=301)
 
+    def _redirect_keep_query(request: Request, url: str) -> RedirectResponse:
+        query = request.url.query
+        if query:
+            url = f"{url}&{query}" if "?" in url else f"{url}?{query}"
+        return RedirectResponse(url=url, status_code=301)
+
+    @app.api_route("/topics/index.html/", methods=["GET", "HEAD"])
+    def topics_index_html_slash(request: Request) -> RedirectResponse:
+        return _redirect_keep_query(request, "/topics/")
+
     @app.api_route("/topics/{slug}.html", methods=["GET", "HEAD"])
     def topic_page(request: Request, slug: str) -> Response:
         if slug == "index" or not TOPIC_RE.fullmatch(slug) or len(slug) > 80:
@@ -1328,6 +1756,18 @@ def register_page_routes(app: FastAPI) -> None:
         if slug in TOPIC_REDIRECTS:
             return RedirectResponse(url=TOPIC_REDIRECTS[slug], status_code=301)
         return _serve_html(request, "topic", "topics", f"{slug}.html")
+
+    @app.api_route("/topics/{slug}.html/", methods=["GET", "HEAD"])
+    def topic_page_slash(request: Request, slug: str) -> RedirectResponse:
+        if slug == "index":
+            return _redirect_keep_query(request, "/topics/")
+        if not TOPIC_RE.fullmatch(slug) or len(slug) > 80:
+            raise _not_found()
+        if slug in TOPIC_REDIRECTS:
+            return _redirect_keep_query(request, TOPIC_REDIRECTS[slug])
+        if not _topic_html_exists(slug):
+            raise _not_found()
+        return _redirect_keep_query(request, f"/topics/{slug}.html")
 
     @app.api_route("/sitemap-schools.xml", methods=["GET", "HEAD"])
     @app.api_route("/sitemap-topics.xml", methods=["GET", "HEAD"])

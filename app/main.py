@@ -312,6 +312,20 @@ def _spa_route_json_ld(route: str) -> dict[str, Any]:
     }
 
 
+_SPA_INTERNAL_LINKS = (
+    '<nav id="spa-internal-links" aria-label="網站導覽" '
+    'style="display:flex;flex-wrap:wrap;gap:8px 14px;justify-content:center;'
+    'max-width:100%;margin:20px 0 8px">'
+    '<a href="/">首頁／免費健檢</a>'
+    '<a href="/guide">使用說明</a>'
+    '<a href="/pricing">價格與訂單</a>'
+    '<a href="/oral">口試練習</a>'
+    '<a href="/schools/">論文資料庫</a>'
+    '<a href="/topics/">論文主題</a>'
+    "</nav>"
+)
+
+
 def _spa_route_fallback_html(route: str) -> str:
     if route == "guide":
         steps = "".join(
@@ -343,6 +357,7 @@ def _spa_route_fallback_html(route: str) -> str:
             f'<div class="landing-faq-list">{faqs}</div>'
             "</section>"
             f'<p class="landing-more">{_GUIDE_CTA}</p>'
+            f"{_SPA_INTERNAL_LINKS}"
             "</div></section></div>"
         )
     if route == "pricing":
@@ -369,6 +384,7 @@ def _spa_route_fallback_html(route: str) -> str:
             f'<div class="landing-plan-grid">{cards}</div>'
             "</section>"
             f'<p class="landing-more">{_PRICING_CTA}</p>'
+            f"{_SPA_INTERNAL_LINKS}"
             "</div></section></div>"
         )
     return (
@@ -377,6 +393,7 @@ def _spa_route_fallback_html(route: str) -> str:
         f'<p class="hero-lead">{html_lib.escape(_ORAL_HERO_LEAD)}</p>'
         f'<p class="landing-block-lead">{html_lib.escape(_ORAL_PANEL_LEAD)}</p>'
         f'<p class="landing-more">{_ORAL_CTA}</p>'
+        f"{_SPA_INTERNAL_LINKS}"
         "</div></section></div>"
     )
 
