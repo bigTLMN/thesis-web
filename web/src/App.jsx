@@ -15,8 +15,10 @@ import NdltdSearchPanel from "./NdltdSearchPanel.jsx";
 import OralPanel from "./OralPanel.jsx";
 import OrdersPanel from "./OrdersPanel.jsx";
 import PricingInquiryForm from "./PricingInquiryForm.jsx";
+import ResultSharePanel from "./ResultSharePanel.jsx";
 import UnlockPanel from "./UnlockPanel.jsx";
 import { readPresetQuery, readSchoolQuery, resolvePresetQuery, resolveSchoolPreset } from "./schoolPreset.js";
+import { presetForTracking, trackEvent } from "./tracking.js";
 
 const STATUS_LABEL = {
   queued: "排隊中",
@@ -237,6 +239,7 @@ export default function App() {
   const [payBusy, setPayBusy] = useState(false);
   const [unlockEpoch, setUnlockEpoch] = useState(0);
   const fileInputRef = useRef(null);
+  const completedTrackedRef = useRef(new Set());
   const jobIdRef = useRef(null);
   const searchInputRef = useRef(null);
 
@@ -270,6 +273,14 @@ export default function App() {
       window.TMFMember?.refresh?.();
     }
   }, [boot]);
+
+  useEffect(() => {
+    if (!job || !job.id || (job.status !== "ready" && job.status !== "fixed")) return;
+    if (completedTrackedRef.current.has(job.id)) return;
+    completedTrackedRef.current.add(job.id);
+    trackEvent("check_completed", { preset: presetForTracking(job.profile_id || profileId, profiles) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [job?.id, job?.status]);
 
   useEffect(() => {
     if (!job || !["queued", "inspecting", "fixing"].includes(job.status)) return;
@@ -930,6 +941,9 @@ export default function App() {
 
   async function onProfileChange(nextId) {
     markUserProfileChoice();
+    if (nextId !== profileId) {
+      trackEvent("preset_selected", { preset: presetForTracking(nextId, profiles) });
+    }
     setEditRules(null);
     if (job) {
       if (busy || ["queued", "inspecting", "fixing"].includes(job.status)) return;
@@ -1880,6 +1894,16 @@ export default function App() {
             {rightTab === "stats" ? renderDiagnosticsTab() : (
             <>
             {renderHealthCard()}
+            {healthScore && job && (job.status === "ready" || job.status === "fixed") ? (
+              <ResultSharePanel
+                healthScore={healthScore}
+                counts={findingCounts}
+                profileLabel={
+                  (profiles.find((p) => p.id === (job.profile_id || profileId)) || currentProfile)?.name || ""
+                }
+                preset={presetForTracking(job.profile_id || profileId, profiles)}
+              />
+            ) : null}
             {fixSummary ? (
               <section className="fix-summary-card">
                 <div className="fix-summary-kicker">修復結果</div>
@@ -2059,6 +2083,7 @@ export default function App() {
           <a href="/oral">口試練習</a>
           <a href="/schools/">論文資料庫</a>
           <a href="/topics/">論文主題</a>
+          <a href="/formats/">各校論文格式檢查</a>
           <a href="/about">關於本站</a>
           <a href="/privacy">隱私權說明</a>
           <a href="/terms">服務條款</a>
