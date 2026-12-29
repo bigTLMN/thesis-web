@@ -2812,7 +2812,9 @@ input[type="file"] {
   min-height: 0;
 }
 .landing-school-format-link {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   margin-top: 6px;
   font-size: 0.9rem;
   overflow-wrap: anywhere;

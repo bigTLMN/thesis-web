@@ -1196,6 +1196,8 @@ export default function App() {
 
   async function applyCollected() {
     if (!job) return;
+    const requestJobId = job.id;
+    const origName = job.orig_name;
     const ids = collected.filter((item) => item.can_apply).map((item) => item.rewrite_id);
     if (!ids.length) {
       setError("沒有可套用的潤稿結果");
@@ -1203,22 +1205,26 @@ export default function App() {
     }
     setBusy("批次寫回並下載 Word…");
     try {
-      const result = await api(`/api/jobs/${job.id}/apply-ai`, {
+      const result = await api(`/api/jobs/${requestJobId}/apply-ai`, {
         method: "POST",
         body: JSON.stringify({ rewrite_ids: ids }),
       });
-      const next = await api(`/api/jobs/${job.id}`);
+      if (jobIdRef.current !== requestJobId) return;
+      const next = await api(`/api/jobs/${requestJobId}`);
+      if (jobIdRef.current !== requestJobId) return;
       commitJob(next);
-      await loadParagraphs(job.id);
+      await loadParagraphs(requestJobId);
+      if (jobIdRef.current !== requestJobId) return;
       setCollected([]);
       setQueueOpen(false);
       setAiResult(null);
       setAiNotice(`已寫回 ${result.applied} 段，正在下載 Word`);
       await download(
-        result.download_url || `/api/jobs/${job.id}/download/fixed`,
-        result.filename || `${job.orig_name.replace(/\.docx$/i, "")}_fixed.docx`,
+        result.download_url || `/api/jobs/${requestJobId}/download/fixed`,
+        result.filename || `${origName.replace(/\.docx$/i, "")}_fixed.docx`,
       );
     } catch (err) {
+      if (jobIdRef.current !== requestJobId) return;
       setError(err.status === 402 ? paymentRequiredMessage(err) : friendlyAiError(err));
     } finally {
       setBusy("");

@@ -219,7 +219,7 @@ def test_new_post_and_delete_requests_go_through_api_helper():
     oral_src = ORAL_PANEL.read_text(encoding="utf-8")
     assert 'api("/api/billing/orders"' in app_src
     assert 'api(`/api/jobs/${requestJobId}/unlock-fix`' in app_src
-    assert 'api(`/api/jobs/${job.id}`' in app_src and 'method: "DELETE"' in app_src
+    assert 'api(`/api/jobs/${deletedId}`' in app_src and 'method: "DELETE"' in app_src
     assert 'api("/api/oral/generate"' in oral_src
     assert "fetch(" not in oral_src
 
