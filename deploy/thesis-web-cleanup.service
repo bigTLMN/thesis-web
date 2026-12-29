@@ -3,6 +3,6 @@ Description=Delete thesis-web jobs older than 7 days
 
 [Service]
 Type=oneshot
-WorkingDirectory=%h/thesis-web
-Environment=THESIS_ROOT=%h/thesis-web
-ExecStart=%h/thesis-web/.venv/bin/python %h/thesis-web/scripts/cleanup.py
+WorkingDirectory=/srv/sites/thesis-web
+Environment=THESIS_ROOT=/srv/sites/thesis-web
+ExecStart=/srv/sites/thesis-web/.venv/bin/python /srv/sites/thesis-web/scripts/cleanup.py
