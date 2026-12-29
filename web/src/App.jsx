@@ -1564,17 +1564,17 @@ export default function App() {
             <div className="steps">
               <article className="step">
                 <div className="step-index">1</div>
-                <h3>先看問題</h3>
+                <h2>先看問題</h2>
                 <p>上傳或試玩後，會依所選的參考格式規則健檢，列出格式差異。這是參考規則，不是系所正式規定。</p>
               </article>
               <article className="step">
                 <div className="step-index">2</div>
-                <h3>知道怎麼改</h3>
+                <h2>知道怎麼改</h2>
                 <p>每一項都會寫在哪一段，以及在 Word 裡的修改步驟。</p>
               </article>
               <article className="step">
                 <div className="step-index">3</div>
-                <h3>原檔不會被覆寫</h3>
+                <h2>原檔不會被覆寫</h2>
                 <p>系統另外產生結果，你原本上傳的檔案會保留。</p>
               </article>
             </div>

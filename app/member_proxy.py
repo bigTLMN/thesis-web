@@ -47,6 +47,18 @@ STATIC_MEMBER_MAX_ENTRY_BYTES = 256 * 1024
 STATIC_MEMBER_MAX_TOTAL_BYTES = 1024 * 1024
 _STATIC_QUERY_RE = re.compile(r"^(?:v=[A-Za-z0-9._-]{1,32})?$")
 _UNCACHEABLE_DIRECTIVES = frozenset({"private", "no-store", "no-cache"})
+_HTML_CONTENT_TYPES = ("text/html", "application/xhtml+xml")
+_HINT_BLOCK_RE = re.compile(
+    r"<(?P<tag>p|div|aside|section|span)\b[^>]*(?:tmf-m-hint|tmf-m-demo-tag)[^>]*>.*?</(?P=tag)>",
+    re.I | re.S,
+)
+_CREDENTIAL_HINT_RE = re.compile(
+    r"(測試期間可使用[^<\n]{0,80}登入。?"
+    r"|測試帳號[^<\n]{0,80}"
+    r"|預設帳[號密][^<\n]{0,80}"
+    r"|admin\s*/\s*admin)",
+    re.I,
+)
 
 
 @dataclass(frozen=True)
@@ -391,8 +403,62 @@ async def proxy_to_member_service(request: Request, upstream_path: str | None = 
     return _passthrough_response(safe_path, upstream_resp)
 
 
+def _charset_from_content_type(content_type: str) -> str:
+    for part in content_type.split(";")[1:]:
+        name, _sep, value = part.strip().partition("=")
+        if name.lower() == "charset" and value.strip():
+            return value.strip().strip('"')
+    return "utf-8"
+
+
+def _looks_like_credential_hint(text: str) -> bool:
+    lowered = text.lower()
+    if "admin" in lowered and ("測試" in text or "登入" in text or "/" in text or "密碼" in text):
+        return True
+    return bool(_CREDENTIAL_HINT_RE.search(text))
+
+
+def sanitize_member_html(html: str) -> str:
+    def drop_hint_block(match: re.Match[str]) -> str:
+        block = match.group(0)
+        inner = re.sub(r"<[^>]+>", "", block)
+        if _looks_like_credential_hint(inner) or "admin" in inner.lower():
+            return ""
+        return block
+
+    cleaned = _HINT_BLOCK_RE.sub(drop_hint_block, html)
+    cleaned = _CREDENTIAL_HINT_RE.sub("", cleaned)
+    return cleaned
+
+
+def _maybe_sanitize_member_html(safe_path: str, upstream_resp: httpx.Response) -> bytes:
+    body = upstream_resp.content
+    if not body or not _is_member_path(safe_path):
+        return body
+    content_type = upstream_resp.headers.get("content-type") or ""
+    media = content_type.split(";", 1)[0].strip().lower()
+    if media not in _HTML_CONTENT_TYPES:
+        return body
+    charset = _charset_from_content_type(content_type)
+    try:
+        html = body.decode(charset)
+    except (LookupError, UnicodeDecodeError):
+        html = body.decode("utf-8", errors="replace")
+        charset = "utf-8"
+    cleaned = sanitize_member_html(html)
+    if cleaned == html:
+        return body
+    try:
+        return cleaned.encode(charset)
+    except LookupError:
+        return cleaned.encode("utf-8")
+
+
 def _passthrough_response(safe_path: str, upstream_resp: httpx.Response) -> Response:
-    response = Response(content=upstream_resp.content, status_code=upstream_resp.status_code)
+    response = Response(
+        content=_maybe_sanitize_member_html(safe_path, upstream_resp),
+        status_code=upstream_resp.status_code,
+    )
     for name in FORWARD_RESPONSE_HEADERS:
         value = upstream_resp.headers.get(name)
         if value:

@@ -86,37 +86,82 @@ def _first_match(text: str, patterns: list[str]) -> str:
     return ""
 
 
+_CLAUSE_SPLIT_RE = re.compile(r"[，。；：、\n！？,.!?;:（）()【】\[\]「」『』]+")
+_PARTICLE_SPLIT_RE = re.compile(r"[的與和及在於之並]")
+_LABELED_KEYWORDS_RE = re.compile(r"(?:關鍵詞|關鍵字)\s*(?:包含|為|:|：)?\s*([^\n。]+)")
+_KEYWORD_STOP = {
+    "研究",
+    "本文",
+    "本研究",
+    "以及",
+    "可以",
+    "進行",
+    "因為",
+    "所以",
+    "我們",
+    "他們",
+    "這個",
+    "一個",
+    "探討",
+    "比較",
+    "題目",
+    "應用",
+    "可行性",
+    "the",
+    "and",
+    "for",
+    "with",
+    "from",
+    "that",
+    "this",
+}
+
+
+def _normalize_keyword(token: str) -> str:
+    cleaned = re.sub(r"\s+", "", token or "")
+    for prefix in ("本研究", "本文", "並比較", "比較", "探討"):
+        if cleaned.startswith(prefix) and len(cleaned) - len(prefix) >= 2:
+            cleaned = cleaned[len(prefix) :]
+    return cleaned
+
+
 def _keywords(text: str, limit: int = 8) -> list[str]:
-    tokens = re.findall(r"[\u4e00-\u9fff]{2,8}|[A-Za-z][A-Za-z0-9\-]{2,}", text)
-    stop = {
-        "研究",
-        "本文",
-        "本研究",
-        "以及",
-        "可以",
-        "進行",
-        "因為",
-        "所以",
-        "我們",
-        "他們",
-        "這個",
-        "一個",
-        "the",
-        "and",
-        "for",
-        "with",
-        "from",
-        "that",
-        "this",
-    }
-    counts: dict[str, int] = {}
-    for token in tokens:
-        key = token if re.search(r"[\u4e00-\u9fff]", token) else token.lower()
-        if key in stop or len(key) < 2:
+    ordered: list[str] = []
+    seen: set[str] = set()
+
+    def add(token: str) -> None:
+        key = _normalize_keyword(token)
+        if not key or key in _KEYWORD_STOP or len(key) < 2:
+            return
+        lookup = key.lower() if key.isascii() else key
+        if lookup in seen:
+            return
+        seen.add(lookup)
+        ordered.append(key)
+
+    labeled = _LABELED_KEYWORDS_RE.search(text or "")
+    if labeled:
+        for part in re.split(r"[、，,與和及/]+", labeled.group(1)):
+            add(part)
+
+    for clause in _CLAUSE_SPLIT_RE.split(text or ""):
+        clause = clause.strip()
+        if not clause:
             continue
-        counts[key] = counts.get(key, 0) + 1
-    ranked = sorted(counts.items(), key=lambda item: (-item[1], -len(item[0]), item[0]))
-    return [item[0] for item in ranked[:limit]]
+        for english in re.findall(r"[A-Za-z][A-Za-z0-9\-]{2,}", clause):
+            add(english)
+        cjk = "".join(re.findall(r"[\u4e00-\u9fff]+", clause))
+        if not cjk:
+            continue
+        pieces = [cjk] if 2 <= len(cjk) <= 12 else [part for part in _PARTICLE_SPLIT_RE.split(cjk) if part]
+        for piece in pieces:
+            if 2 <= len(piece) <= 16:
+                add(piece)
+            elif len(piece) > 16:
+                add(piece[:16])
+        if len(ordered) >= limit:
+            break
+    return ordered[:limit]
 
 
 def analyze_thesis_text(text: str) -> dict[str, Any]:

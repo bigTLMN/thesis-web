@@ -77,6 +77,14 @@ _STYLE = (
     ".fmt-grid h2,.fmt-grid h3{margin:0 0 6px;font-size:1.05rem;overflow-wrap:anywhere}"
     ".fmt-grid p{margin:0;color:var(--muted);font-size:.92rem}"
     ".tablewrap{max-width:100%;overflow-x:auto}"
+    ".skip-link{position:absolute;left:12px;top:-48px;z-index:40;display:inline-flex;"
+    "align-items:center;min-height:44px;padding:8px 14px;background:#fff;color:#0a0a0a;"
+    "border:1px solid #e5e5e5;border-radius:8px;text-decoration:none}"
+    ".skip-link:focus,.skip-link:focus-visible{top:12px}"
+    "@media (max-width:640px){"
+    "header.site a,nav.bc a,footer.site a,nav a,.fmt-grid a,.fmt-links a,.fmt-cta a,.fmt-secondary"
+    "{display:inline-flex;align-items:center;min-height:44px}"
+    "}"
     "</style>"
 )
 
@@ -132,7 +140,8 @@ def _head(
 
 def _header() -> str:
     return (
-        '<body>\n<header class="site"><div class="wrap">'
+        '<body>\n<a class="skip-link" href="#main-content">跳至主要內容</a>\n'
+        '<header class="site"><div class="wrap">'
         f'<a href="{SITE_ORIGIN}/">{SITE_NAME}</a></div></header>\n<div class="wrap">\n'
     )
 
@@ -260,7 +269,7 @@ def render_format_page(slug: str) -> str | None:
 
     body = (
         _breadcrumb_html([("首頁", "/"), ("各校論文格式檢查", FORMATS_INDEX_PATH), (school, None)])
-        + "<main>\n"
+        + '<main id="main-content">\n'
         + f"<h1>{esc(school)}論文格式檢查</h1>\n"
         + f'<p class="lead">依本站「{esc(label)}」整理{esc(school)}碩博士論文常見的紙張、邊界、字體、行距與標題設定，'
         "並可一鍵帶入參考預設，免費上傳 Word 論文自我健檢。</p>\n"
@@ -351,7 +360,7 @@ def render_formats_index() -> str:
         )
     body = (
         _breadcrumb_html([("首頁", "/"), ("各校論文格式檢查", None)])
-        + "<main>\n<h1>各校論文格式檢查</h1>\n"
+        + '<main id="main-content">\n<h1>各校論文格式檢查</h1>\n'
         + '<p class="lead">選擇學校，查看本站整理的論文格式參考預設，並一鍵帶入免費論文格式健檢。</p>\n'
         + f'<p class="fmt-note">{esc(REFERENCE_NOTE)}</p>\n'
         + f'<ul class="fmt-grid">{"".join(cards)}</ul>\n'

@@ -541,6 +541,11 @@ _HTML_404 = """<!doctype html>
       body { margin: 0; font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif; color: #0a0a0a; background: #fff; line-height: 1.7; }
       header, main, footer { max-width: 760px; margin: 0 auto; padding: 0 20px; }
       header { padding-top: 28px; }
+      .skip-link { position: absolute; left: 12px; top: -48px; z-index: 40; display: inline-flex; align-items: center; min-height: 44px; padding: 8px 14px; background: #fff; color: #0a0a0a; border: 1px solid #e5e5e5; border-radius: 8px; text-decoration: none; }
+      .skip-link:focus, .skip-link:focus-visible { top: 12px; }
+      header.site-header { max-width: 960px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-top: 16px; }
+      .brand { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; color: #0a0a0a; text-decoration: none; font-weight: 600; }
+      .brand-mark { width: 22px; height: 22px; border-radius: 9999px; background: #00d4a4; box-shadow: inset 0 0 0 5px #fff, 0 0 0 1px #00d4a4; }
       header p a, nav a, .home-link { color: #0a0a0a; display: inline-flex; align-items: center; min-height: 44px; }
       nav { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0 24px; }
       h1 { font-size: 32px; line-height: 1.25; }
@@ -550,8 +555,9 @@ _HTML_404 = """<!doctype html>
     </style>
   </head>
   <body>
-    <header>
-      <p><a href="/">論文格式健檢</a></p>
+    <a class="skip-link" href="#main-content">跳至主要內容</a>
+    <header class="site-header">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span>論文格式健檢</a>
       <nav aria-label="網站導覽">
         <a href="/">開始健檢</a>
         <a href="/guide">使用說明</a>
@@ -562,7 +568,7 @@ _HTML_404 = """<!doctype html>
         <a href="/about">關於本站</a>
       </nav>
     </header>
-    <main>
+    <main id="main-content">
       <h1>找不到頁面</h1>
       <p>這個網址沒有對應的內容。</p>
       <p><a class="home-link" href="/">回首頁</a></p>
@@ -614,6 +620,13 @@ def _apply_security_and_cache_headers(request: Request, response: Response) -> R
             del response.headers["ETag"]
         if not no_store:
             response.headers["Cache-Control"] = "private, no-store"
+    if (
+        request.url.path.startswith("/assets/")
+        and response.status_code in {200, 304}
+        and re.search(r"/assets/[^/]+-[A-Za-z0-9_-]{6,}\.(?:js|css)$", request.url.path)
+        and not _response_has_set_cookie(response)
+    ):
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
     return response
 
 
@@ -800,9 +813,15 @@ async def thesis_http_exception_handler(request: Request, exc: StarletteHTTPExce
                 headers={"Cache-Control": "no-store"},
             )
         )
+    cache_headers = {"Cache-Control": "no-store"} if exc.status_code == 404 else None
     if isinstance(exc.detail, dict):
-        return _apply_security_headers(JSONResponse(exc.detail, status_code=exc.status_code))
-    return _apply_security_headers(await http_exception_handler(request, exc))
+        return _apply_security_headers(
+            JSONResponse(exc.detail, status_code=exc.status_code, headers=cache_headers)
+        )
+    response = await http_exception_handler(request, exc)
+    if cache_headers:
+        response.headers["Cache-Control"] = "no-store"
+    return _apply_security_headers(response)
 
 
 @app.get("/healthz")
@@ -811,8 +830,9 @@ def healthz() -> Response:
         return JSONResponse(
             {"status": "unavailable", "detail": "前端尚未建置", "frontend": "missing"},
             status_code=503,
+            headers={"Cache-Control": "no-store"},
         )
-    return JSONResponse({"status": "ok"})
+    return JSONResponse({"status": "ok"}, headers={"Cache-Control": "no-store"})
 
 
 @app.api_route("/robots.txt", methods=["GET", "HEAD"])

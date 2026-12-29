@@ -1724,6 +1724,51 @@ def _inject_school_preset(html: str) -> str:
     return html
 
 
+_SKIP_LINK_HTML = '<a class="skip-link" href="#main-content">跳至主要內容</a>'
+_TOUCH_STYLE = (
+    '<style id="r3-mobile-touch">'
+    ".skip-link{position:absolute;left:12px;top:-48px;z-index:40;display:inline-flex;"
+    "align-items:center;min-height:44px;padding:8px 14px;background:#fff;color:#0a0a0a;"
+    "border:1px solid #e5e5e5;border-radius:8px;text-decoration:none}"
+    ".skip-link:focus,.skip-link:focus-visible{top:12px}"
+    "@media (max-width:640px){"
+    "header.site a,nav.bc a,.schools a,table a,ol.rank a,.tags a,.topics a,"
+    "ul.theses a,footer.site a,nav a,.fmt-grid a,.fmt-links a,.fmt-cta a,.fmt-secondary,"
+    "#product-internal-links a,#spa-internal-links a,#related-topics a,"
+    "#related-schools a,#related-topic-neighbors a,#topic-filter-bar a,"
+    "a[href='#topic-filter-bar']"
+    "{display:inline-flex;align-items:center;min-height:44px}"
+    "input.search,#school-filter,#topic-search,.trend-pill,.btn-secondary,"
+    "button,summary{min-height:44px}"
+    "}"
+    "</style>"
+)
+_MAIN_OPEN_TAG_RE = re.compile(r"<main\b([^>]*)>", re.I)
+
+
+def _inject_skip_and_touch(html: str) -> str:
+    if 'id="r3-mobile-touch"' not in html and "id='r3-mobile-touch'" not in html:
+        if "</head>" in html:
+            html = html.replace("</head>", _TOUCH_STYLE + "</head>", 1)
+        elif "</HEAD>" in html:
+            html = html.replace("</HEAD>", _TOUCH_STYLE + "</HEAD>", 1)
+        else:
+            html = _TOUCH_STYLE + html
+    if 'id="main-content"' not in html and "id='main-content'" not in html:
+        match = _MAIN_OPEN_TAG_RE.search(html)
+        if match:
+            attrs = match.group(1)
+            html = html[: match.start()] + f'<main id="main-content"{attrs}>' + html[match.end() :]
+        elif "<main>" in html:
+            html = html.replace("<main>", '<main id="main-content">', 1)
+    if "跳至主要內容" not in html:
+        if _BODY_OPEN_RE.search(html):
+            html = _BODY_OPEN_RE.sub(lambda match: match.group(0) + _SKIP_LINK_HTML, html, count=1)
+        else:
+            html = _SKIP_LINK_HTML + html
+    return html
+
+
 def rewrite_html(html: str, kind: str, school_id: str | None = None) -> str:
     html = _normalize_json_ld_script_close(html)
     html = _ensure_site_header(html)
@@ -1783,8 +1828,8 @@ def rewrite_html(html: str, kind: str, school_id: str | None = None) -> str:
     try:
         html = _inject_product_internal_links(html)
     except Exception:
-        return html
-    return html
+        pass
+    return _inject_skip_and_touch(html)
 
 
 def _html_response(request: Request, path: Path, kind: str, school_id: str | None = None) -> Response:
@@ -1836,15 +1881,23 @@ def register_page_routes(app: FastAPI) -> None:
             raise _not_found()
         css = path.read_bytes()
         extra = (
-            b"\n@media (max-width:640px){"
-            b"header.site a,nav.bc a,.schools a,table a,ol.rank a,.tags a,"
-            b"footer.site a,nav a,"
+            b"\n/* r3-mobile-touch */\n"
+            b".skip-link{position:absolute;left:12px;top:-48px;z-index:40;display:inline-flex;"
+            b"align-items:center;min-height:44px;padding:8px 14px;background:#fff;color:#0a0a0a;"
+            b"border:1px solid #e5e5e5;border-radius:8px;text-decoration:none}"
+            b".skip-link:focus,.skip-link:focus-visible{top:12px}"
+            b"@media (max-width:640px){"
+            b"header.site a,nav.bc a,.schools a,table a,ol.rank a,.tags a,.topics a,"
+            b"ul.theses a,footer.site a,nav a,.fmt-grid a,.fmt-links a,.fmt-cta a,.fmt-secondary,"
             b"#product-internal-links a,#spa-internal-links a,#related-topics a,"
-            b"#related-schools a,#related-topic-neighbors a"
+            b"#related-schools a,#related-topic-neighbors a,#topic-filter-bar a,"
+            b"a[href='#topic-filter-bar']"
             b"{display:inline-flex;align-items:center;min-height:44px}"
+            b"input.search,#school-filter,#topic-search,.trend-pill,.btn-secondary,"
+            b"button,summary{min-height:44px}"
             b"}\n"
         )
-        if b"min-height:44px" not in css:
+        if b"r3-mobile-touch" not in css:
             css = css + extra
         return conditional_public_response(request, css, CSS_TYPE, _PUBLIC_CSS_CACHE)
 

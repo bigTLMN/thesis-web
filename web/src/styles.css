@@ -154,9 +154,11 @@ h3 {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 16px;
-  height: var(--header-h);
-  padding: 0 24px;
+  height: auto;
+  min-height: var(--header-h);
+  padding: 8px 24px;
   background: var(--canvas);
   border-bottom: 1px solid var(--hairline);
 }
@@ -235,6 +237,7 @@ h3 {
 .site-nav {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 14px;
   flex: 1 1 auto;
   min-width: 0;
@@ -356,7 +359,7 @@ h3 {
   line-height: 1.3;
   background: transparent;
   color: var(--text-primary);
-  transition: background-color var(--ease), border-color var(--ease), color var(--ease), box-shadow var(--ease), transform var(--ease);
+  transition: box-shadow var(--ease), transform var(--ease);
 }
 
 .btn:hover:not(:disabled) {
@@ -778,6 +781,7 @@ input[type="file"] {
   font-weight: 600;
 }
 
+.step h2,
 .step h3 {
   margin-bottom: 4px;
   font-size: 14px;
@@ -2498,6 +2502,20 @@ input[type="file"] {
 @media (max-width: 480px) {
   .header-status-text {
     display: none;
+  }
+}
+
+@media (max-width: 360px) {
+  .mobile-pane-switch {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  .mobile-pane-btn {
+    flex: 1 1 auto;
+    white-space: nowrap;
+    font-size: 13px;
+    padding: 8px 8px;
   }
 }
 

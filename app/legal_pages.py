@@ -6,6 +6,8 @@ header, main, footer { max-width: 760px; margin: 0 auto; padding: 0 20px; }
 header { padding-top: 28px; }
 nav { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0 24px; }
 nav a, header p a { color: #0a0a0a; display: inline-flex; align-items: center; min-height: 44px; }
+.skip-link { position: absolute; left: 12px; top: -48px; z-index: 40; display: inline-flex; align-items: center; min-height: 44px; padding: 8px 14px; background: #fff; color: #0a0a0a; border: 1px solid #e5e5e5; border-radius: 8px; text-decoration: none; }
+.skip-link:focus, .skip-link:focus-visible { top: 12px; }
 h1 { font-size: 32px; line-height: 1.25; }
 h2 { font-size: 20px; margin-top: 28px; }
 p, li { color: #3a3a3c; }
@@ -39,6 +41,7 @@ def _render(title: str, body: str, path: str, description: str) -> str:
     <style>{_PAGE_STYLE}</style>
   </head>
   <body>
+    <a class="skip-link" href="#main-content">跳至主要內容</a>
     <header>
       <p><a href="/">論文格式健檢</a></p>
       <nav aria-label="頁尾導覽">
@@ -49,7 +52,7 @@ def _render(title: str, body: str, path: str, description: str) -> str:
         <a href="/schools/">論文資料庫</a>
       </nav>
     </header>
-    <main>
+    <main id="main-content">
       {body}
     </main>
     <footer>

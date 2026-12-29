@@ -196,7 +196,13 @@ results.user = await run("?preset=ntu-thesis", true);
 results.school = await run("?school=s-0ae53f54ab");
 console.log(JSON.stringify(results));
 """
-    proc = subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, text=True, check=False)
+    proc = subprocess.run(
+        ["node", "--input-type=module", "-e", script],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
     assert proc.returncode == 0, proc.stderr
     got = json.loads(proc.stdout)
     for pid in ids:
