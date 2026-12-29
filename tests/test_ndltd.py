@@ -90,6 +90,19 @@ def _ensure_referenced_topic_pages(dest: Path) -> None:
         path.write_text(_minimal_topic_html(slug), encoding="utf-8")
 
 
+def _normalize_copied_json_ld_closes(dest: Path) -> None:
+    # 測試 fixture 會把 JSON-LD 結尾寫成 <\/script>；HTMLParser 不會把它當成結束標籤，
+    # 後續注入的頁面 script 就會被誤併進 JSON-LD。複製後還原成真正的 </script>。
+    for path in dest.rglob("*.html"):
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        updated = text.replace("<\\/script>", "</script>")
+        if updated != text:
+            path.write_text(updated, encoding="utf-8")
+
+
 def _copy_pages(dest: Path) -> Path:
     dest.mkdir(parents=True, exist_ok=True)
     source = PIPELINE_PAGES if PIPELINE_PAGES.is_dir() else FIXTURE_PAGES
@@ -98,6 +111,7 @@ def _copy_pages(dest: Path) -> Path:
             shutil.rmtree(dest)
         shutil.copytree(source, dest)
         _ensure_referenced_topic_pages(dest)
+        _normalize_copied_json_ld_closes(dest)
         return dest
     (dest / "assets").mkdir(exist_ok=True)
     (dest / "assets" / "style.css").write_text("body{color:#1d4e89}", encoding="utf-8")

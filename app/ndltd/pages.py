@@ -796,10 +796,49 @@ def _rewrite_cta_aside(html: str, kind: str, school_id: str | None) -> str:
 
         updated, count = _CTA_BTN_RE.subn(replace_btn, inner, count=1)
         if count == 0:
-            return match.group(0)
+            updated = f'{inner}<a class="btn" href="{html_lib.escape(href, quote=True)}">{label}</a>'
         return match.group(1) + updated + match.group(3)
 
     return _CTA_ASIDE_RE.sub(replace_aside, html, count=1)
+
+
+def _normalize_json_ld_script_close(html: str) -> str:
+    if not html or "<\\/script>" not in html:
+        return html
+    parts: list[str] = []
+    pos = 0
+    escaped_close = "<\\/script>"
+    real_close = "</script>"
+    for match in _JSON_LD_OPEN_RE.finditer(html):
+        if match.start() < pos:
+            continue
+        parts.append(html[pos : match.end()])
+        start = match.end()
+        real_at = html.lower().find(real_close, start)
+        escaped_at = html.find(escaped_close, start)
+        if escaped_at != -1 and (real_at == -1 or escaped_at < real_at):
+            parts.append(html[start:escaped_at])
+            parts.append(real_close)
+            pos = escaped_at + len(escaped_close)
+            continue
+        if real_at != -1:
+            end = real_at + len(real_close)
+            parts.append(html[start:end])
+            pos = end
+            continue
+        parts.append(html[start:])
+        pos = len(html)
+        break
+    parts.append(html[pos:])
+    return "".join(parts)
+
+
+def _ensure_site_header(html: str) -> str:
+    if _SITE_HEADER_RE.search(html or ""):
+        return html
+    if _BODY_OPEN_RE.search(html or ""):
+        return _BODY_OPEN_RE.sub(lambda match: match.group(0) + _SITE_HEADER_HTML, html, count=1)
+    return _SITE_HEADER_HTML + html
 
 
 def _deprecated_topic_href_re() -> re.Pattern[str]:
@@ -1218,6 +1257,20 @@ _JSON_LD_SCRIPT_RE = re.compile(
     r'(<script\b[^>]*\btype\s*=\s*["\']application/ld\+json["\'][^>]*>)(.*?)(</script>)',
     re.I | re.S,
 )
+_JSON_LD_OPEN_RE = re.compile(
+    r'<script\b[^>]*\btype\s*=\s*["\']application/ld\+json["\'][^>]*>',
+    re.I,
+)
+_SITE_HEADER_RE = re.compile(
+    r'<header\b[^>]*\bclass\s*=\s*["\'][^"\']*\bsite\b',
+    re.I,
+)
+_SITE_HEADER_HTML = (
+    '<header class="site"><div class="wrap">'
+    '<a href="https://thesis.tmfdesk.com/">論文格式健檢</a>'
+    "</div></header>"
+)
+_BODY_OPEN_RE = re.compile(r"<body\b[^>]*>", re.I)
 
 
 def _json_ld_target_slug(entry: object) -> str:
@@ -1663,6 +1716,8 @@ def _inject_school_preset(html: str) -> str:
 
 
 def rewrite_html(html: str, kind: str, school_id: str | None = None) -> str:
+    html = _normalize_json_ld_script_close(html)
+    html = _ensure_site_header(html)
     for old in _CSS_HREFS:
         html = html.replace(old, f'href="{CSS_HREF}"')
     html = html.replace('href="schools/', 'href="/schools/')

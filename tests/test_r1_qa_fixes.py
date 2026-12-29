@@ -126,8 +126,10 @@ def test_collapse_buttons_use_traditional_chinese_labels(client):
 
 
 def test_topics_index_static_rising_links_are_not_overview():
+    from app.ndltd.pages import rewrite_html
+
     raw = Path(__file__).resolve().parent.parent / "seo_pages" / "topics" / "index.html"
-    html = raw.read_text(encoding="utf-8")
+    html = rewrite_html(raw.read_text(encoding="utf-8"), "topics")
     tables = TABLE_RE.findall(html)
     rising = tables[0]
     for name in RISING_NO_PAGE:
