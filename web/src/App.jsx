@@ -224,6 +224,7 @@ export default function App() {
   const [editRules, setEditRules] = useState(null);
   const [profileName, setProfileName] = useState("我的系所規則");
   const [paragraphs, setParagraphs] = useState([]);
+  const [paragraphsJobId, setParagraphsJobId] = useState(null);
   const [aiStatus, setAiStatus] = useState(null);
   const [aiPanel, setAiPanel] = useState(null);
   const [aiMode, setAiMode] = useState("academic");
@@ -451,7 +452,7 @@ export default function App() {
   const diagnostics = job?.diagnostics || null;
   const captionIssueCount = diagnostics?.captions?.issues?.length || 0;
   const viewerParagraphs = useMemo(() => {
-    if (paragraphs.length) return paragraphs;
+    if (paragraphs.length && paragraphsJobId && paragraphsJobId === job?.id) return paragraphs;
     return (job?.preview || []).map((p) => ({
       paragraph_index: p.index,
       text: p.text,
@@ -463,7 +464,7 @@ export default function App() {
       chapter: p.chapter,
       style: p.style,
     }));
-  }, [paragraphs, job]);
+  }, [paragraphs, paragraphsJobId, job]);
   const searchMatches = useMemo(() => {
     const query = searchQuery.trim();
     if (!query) return [];
@@ -623,19 +624,24 @@ export default function App() {
     writeLastJobId(next?.id || "");
   }
 
+  function replaceParagraphs(jobId, next) {
+    setParagraphsJobId(jobId || null);
+    setParagraphs(next || []);
+  }
+
   async function loadParagraphs(jobId) {
     if (!jobId) {
-      setParagraphs([]);
+      replaceParagraphs(null, []);
       return;
     }
     try {
       const data = await api(`/api/jobs/${jobId}/paragraphs`);
       if (jobIdRef.current !== jobId) return;
-      setParagraphs(data.paragraphs || []);
+      replaceParagraphs(jobId, data.paragraphs || []);
     } catch (e) {
       if (jobIdRef.current !== jobId) return;
       if (e.status !== 403) setError(e.message);
-      setParagraphs([]);
+      replaceParagraphs(jobId, []);
     }
   }
 
@@ -643,7 +649,7 @@ export default function App() {
     beginJobSelection();
     setPollError("");
     commitJob(created);
-    setParagraphs([]);
+    replaceParagraphs(null, []);
     setSelected({});
     setActivePara(null);
     setActiveFindingId(null);
@@ -953,10 +959,25 @@ export default function App() {
 
   async function removeJob() {
     if (!job) return;
-    beginJobSelection();
-    await api(`/api/jobs/${job.id}`, { method: "DELETE" });
+    const deletedId = job.id;
+    const deletedName = job.orig_name || "這份文件";
+    const seq = beginJobSelection();
+    setError("");
+    try {
+      await api(`/api/jobs/${deletedId}`, { method: "DELETE" });
+    } catch (err) {
+      setError(`無法刪除「${deletedName}」：${(err && err.message) || "請稍後再試"}`);
+      return;
+    }
+    try {
+      await refreshJobs();
+    } catch {
+      /* 列表重新整理失敗時仍依目前選取決定是否關閉預覽 */
+    }
+    if (seq !== jobOpenSeqRef.current) return;
+    if (jobIdRef.current !== deletedId) return;
     commitJob(null);
-    setParagraphs([]);
+    replaceParagraphs(null, []);
     setCollected([]);
     setQueueOpen(false);
     setAiResult(null);
@@ -971,7 +992,6 @@ export default function App() {
     setSearchIndex(0);
     setRightTab("findings");
     setMobilePane("inspect");
-    await refreshJobs();
   }
 
   async function openJob(id) {
@@ -982,6 +1002,7 @@ export default function App() {
       if (seq !== jobOpenSeqRef.current) return;
       setError("");
       commitJob(next);
+      replaceParagraphs(null, []);
       setMobilePane("inspect");
       if (next.profile_id) {
         markUserProfileChoice();

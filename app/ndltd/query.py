@@ -107,6 +107,10 @@ def _validate_index_schema(path: Path) -> bool:
                 return False
             conn.execute(f"SELECT {', '.join(columns)} FROM {table} LIMIT 1").fetchone()
         conn.execute("SELECT rowid FROM theses_fts LIMIT 1").fetchone()
+        conn.execute(
+            "SELECT rowid FROM theses_fts WHERE theses_fts MATCH ? LIMIT 1",
+            (fts_phrase("abc"),),
+        ).fetchone()
         return True
     except sqlite3.Error:
         return False
