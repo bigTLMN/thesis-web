@@ -229,7 +229,8 @@ export default function App() {
   const [aiPanel, setAiPanel] = useState(null);
   const [aiMode, setAiMode] = useState("academic");
   const [aiCustom, setAiCustom] = useState("");
-  const [aiBusy, setAiBusy] = useState(false);
+  const [aiBusyJobId, setAiBusyJobId] = useState(null);
+  const aiBusy = Boolean(aiBusyJobId && job?.id === aiBusyJobId);
   const [aiElapsed, setAiElapsed] = useState(0);
   const [aiResult, setAiResult] = useState(null);
   const [collected, setCollected] = useState([]);
@@ -266,6 +267,7 @@ export default function App() {
   const deletedJobIdsRef = useRef(new Set());
   const searchInputRef = useRef(null);
   const actionLockRef = useRef(false);
+  const inspectLockRef = useRef(null);
 
   useEffect(() => {
     api("/api/session")
@@ -740,8 +742,10 @@ export default function App() {
   }
 
   async function runInspect() {
-    if (!job) return;
+    if (!job || busy || actionLockRef.current) return;
     const targetJobId = job.id;
+    if (inspectLockRef.current === targetJobId) return;
+    inspectLockRef.current = targetJobId;
     const snapshot = job;
     setBusy("重新健檢…");
     try {
@@ -752,7 +756,12 @@ export default function App() {
       if (jobIdRef.current !== targetJobId) return;
       setError(err.message);
     } finally {
-      setBusy("");
+      if (inspectLockRef.current === targetJobId) {
+        inspectLockRef.current = null;
+      }
+      if (jobIdRef.current === targetJobId) {
+        setBusy("");
+      }
     }
   }
 
@@ -1014,6 +1023,7 @@ export default function App() {
       if (deletedJobIdsRef.current.has(id)) return;
       setError("");
       commitJob(next);
+      setBusy("");
       replaceParagraphs(null, []);
       setMobilePane("inspect");
       if (next.profile_id) {
@@ -1127,6 +1137,7 @@ export default function App() {
         });
         nextProfileId = created.id;
       }
+      if (jobIdRef.current !== targetJobId) return;
       setEditRules(null);
       await refreshProfiles();
       if (targetJobId) {
@@ -1139,7 +1150,9 @@ export default function App() {
       if (jobIdRef.current !== targetJobId) return;
       setError(err.message);
     } finally {
-      setBusy("");
+      if (jobIdRef.current === targetJobId) {
+        setBusy("");
+      }
     }
   }
 
@@ -1156,7 +1169,7 @@ export default function App() {
     if (!job || aiPanel == null) return;
     const requestJobId = job.id;
     const instruction = (customOverride == null ? aiCustom : String(customOverride)).trim();
-    setAiBusy(true);
+    setAiBusyJobId(requestJobId);
     setAiNotice("");
     setError("");
     try {
@@ -1176,7 +1189,7 @@ export default function App() {
       if (jobIdRef.current !== requestJobId) return;
       setError(friendlyAiError(err));
     } finally {
-      setAiBusy(false);
+      setAiBusyJobId((current) => (current === requestJobId ? null : current));
     }
   }
 
@@ -1803,7 +1816,7 @@ export default function App() {
             </div>
             <div className="toolbar">
               <button className="btn btn-primary" type="button" onClick={() => fileInputRef.current?.click()}>上傳 .docx</button>
-              <button className="btn btn-secondary" type="button" disabled={!job} onClick={runInspect}>執行健檢</button>
+              <button className="btn btn-secondary" type="button" disabled={!job || Boolean(busy)} onClick={runInspect}>執行健檢</button>
               <button className="btn btn-primary" type="button" disabled={!job || (job.status !== "ready" && job.status !== "fixed") || (customSelect ? !selectedCount : !autofixableCount) || fixBusy} onClick={() => runFix(customSelect ? "selected" : "all")}>{customSelect ? `修復已選 (${selectedCount} 項)` : `一鍵全部安全修復 (${autofixableCount} 項)`}</button>
               <button className="btn btn-secondary" type="button" disabled={!job} onClick={downloadFixed}>{isUnlocked() ? "下載 _fixed.docx" : "下載 _fixed.docx（鎖定）"}</button>
               <button className="btn btn-danger" type="button" disabled={!job} onClick={removeJob}>刪除檔案</button>
