@@ -263,6 +263,7 @@ export default function App() {
   const completedTrackedRef = useRef(new Set());
   const jobIdRef = useRef(null);
   const jobOpenSeqRef = useRef(0);
+  const deletedJobIdsRef = useRef(new Set());
   const searchInputRef = useRef(null);
   const actionLockRef = useRef(false);
 
@@ -739,11 +740,15 @@ export default function App() {
 
   async function runInspect() {
     if (!job) return;
+    const targetJobId = job.id;
+    const snapshot = job;
     setBusy("重新健檢…");
     try {
-      await api(`/api/jobs/${job.id}/inspect`, { method: "POST" });
-      commitJob({ ...job, status: "queued" });
+      await api(`/api/jobs/${targetJobId}/inspect`, { method: "POST" });
+      if (jobIdRef.current !== targetJobId) return;
+      commitJob({ ...snapshot, status: "queued" });
     } catch (err) {
+      if (jobIdRef.current !== targetJobId) return;
       setError(err.message);
     } finally {
       setBusy("");
@@ -961,7 +966,6 @@ export default function App() {
     if (!job) return;
     const deletedId = job.id;
     const deletedName = job.orig_name || "這份文件";
-    const seq = beginJobSelection();
     setError("");
     try {
       await api(`/api/jobs/${deletedId}`, { method: "DELETE" });
@@ -969,12 +973,12 @@ export default function App() {
       setError(`無法刪除「${deletedName}」：${(err && err.message) || "請稍後再試"}`);
       return;
     }
+    deletedJobIdsRef.current.add(deletedId);
     try {
       await refreshJobs();
     } catch {
       /* 列表重新整理失敗時仍依目前選取決定是否關閉預覽 */
     }
-    if (seq !== jobOpenSeqRef.current) return;
     if (jobIdRef.current !== deletedId) return;
     commitJob(null);
     replaceParagraphs(null, []);
@@ -1000,6 +1004,7 @@ export default function App() {
     try {
       const next = await api(`/api/jobs/${id}`);
       if (seq !== jobOpenSeqRef.current) return;
+      if (deletedJobIdsRef.current.has(id)) return;
       setError("");
       commitJob(next);
       replaceParagraphs(null, []);
