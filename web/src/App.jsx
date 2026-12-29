@@ -922,7 +922,9 @@ export default function App() {
         setError(err.message);
       }
     } finally {
-      setBusy("");
+      if (jobIdRef.current === requestJobId) {
+        setBusy("");
+      }
     }
   }
 
@@ -973,7 +975,9 @@ export default function App() {
         setError(err.message);
       }
     } finally {
-      setBusy("");
+      if (jobIdRef.current === requestJobId) {
+        setBusy("");
+      }
     }
   }
 
@@ -1086,7 +1090,9 @@ export default function App() {
       if (jobIdRef.current !== targetJobId) return;
       setError(err.message);
     } finally {
-      setBusy("");
+      if (jobIdRef.current === targetJobId) {
+        setBusy("");
+      }
     }
   }
 
@@ -1248,7 +1254,9 @@ export default function App() {
       if (jobIdRef.current !== requestJobId) return;
       setError(err.status === 402 ? paymentRequiredMessage(err) : friendlyAiError(err));
     } finally {
-      setBusy("");
+      if (jobIdRef.current === requestJobId) {
+        setBusy("");
+      }
     }
   }
 
