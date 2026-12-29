@@ -2239,7 +2239,8 @@ input[type="file"] {
   .filter-chip,
   .health-chip,
   .seg-tab,
-  .refine-chip {
+  .refine-chip,
+  .outline-item {
     min-height: 44px;
   }
 

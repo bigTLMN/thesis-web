@@ -590,6 +590,7 @@ export default function App() {
       setEntitlement(data);
       return data;
     } catch {
+      if (jobId && jobIdRef.current && jobIdRef.current !== jobId) return null;
       setEntitlement(null);
       return null;
     }
@@ -1135,6 +1136,7 @@ export default function App() {
       }
       setProfileId(nextProfileId);
     } catch (err) {
+      if (jobIdRef.current !== targetJobId) return;
       setError(err.message);
     } finally {
       setBusy("");
