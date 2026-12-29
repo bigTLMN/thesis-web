@@ -20,6 +20,7 @@ export default function NdltdSearchPanel() {
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
   const [offset, setOffset] = useState(0);
+  const [submitted, setSubmitted] = useState(null);
   const [indexReady, setIndexReady] = useState(null);
 
   useEffect(() => {
@@ -85,27 +86,37 @@ export default function NdltdSearchPanel() {
   );
   const searchDisabled = busy || indexReady !== true;
 
-  async function runSearch(nextOffset = 0) {
+  function currentFilters() {
+    return {
+      keyword: keyword.trim(),
+      advisor: advisor.trim(),
+      school,
+      department,
+    };
+  }
+
+  async function runSearch(nextOffset = 0, filters = null) {
     if (indexReady !== true) {
       setError(INDEX_UNAVAILABLE);
       return;
     }
-    if (!canSearch) {
+    const active = filters || submitted || currentFilters();
+    const canSearchActive = Boolean(active.advisor || active.keyword || active.school || active.department);
+    if (!canSearchActive) {
       setError("請至少輸入指導教授、關鍵字，或選擇學校／系所。");
       return;
     }
-    const trimmedKeyword = keyword.trim();
-    if (trimmedKeyword && trimmedKeyword.length <= 2 && !advisor.trim() && !school && !department) {
+    if (active.keyword && active.keyword.length <= 2 && !active.advisor && !active.school && !active.department) {
       setError("關鍵字僅 1～2 字時，請同時選擇學校、系所或輸入指導教授。");
       return;
     }
     setBusy(true);
     setError("");
     const params = new URLSearchParams();
-    if (keyword.trim()) params.set("q", keyword.trim());
-    if (advisor.trim()) params.set("advisor", advisor.trim());
-    if (school) params.set("school", school);
-    if (department) params.set("department", department);
+    if (active.keyword) params.set("q", active.keyword);
+    if (active.advisor) params.set("advisor", active.advisor);
+    if (active.school) params.set("school", active.school);
+    if (active.department) params.set("department", active.department);
     params.set("limit", String(PAGE_SIZE));
     params.set("offset", String(nextOffset));
     try {
@@ -113,13 +124,16 @@ export default function NdltdSearchPanel() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setResult(null);
+        setSubmitted(null);
         setError(typeof data.detail === "string" ? data.detail : "查詢失敗，請稍後再試。");
         return;
       }
       setResult(data);
       setOffset(nextOffset);
+      setSubmitted(active);
     } catch {
       setResult(null);
+      setSubmitted(null);
       setError("目前無法連線查詢服務，請稍後再試。");
     } finally {
       setBusy(false);
@@ -142,7 +156,7 @@ export default function NdltdSearchPanel() {
         className="ndltd-form"
         onSubmit={(ev) => {
           ev.preventDefault();
-          runSearch(0);
+          runSearch(0, currentFilters());
         }}
       >
         <label>
@@ -236,7 +250,7 @@ export default function NdltdSearchPanel() {
               className="btn btn-secondary"
               type="button"
               disabled={busy || offset <= 0}
-              onClick={() => runSearch(Math.max(0, offset - PAGE_SIZE))}
+              onClick={() => runSearch(Math.max(0, offset - PAGE_SIZE), submitted)}
             >
               上一頁
             </button>
@@ -244,7 +258,7 @@ export default function NdltdSearchPanel() {
               className="btn btn-secondary"
               type="button"
               disabled={busy || offset + PAGE_SIZE >= total}
-              onClick={() => runSearch(offset + PAGE_SIZE)}
+              onClick={() => runSearch(offset + PAGE_SIZE, submitted)}
             >
               下一頁
             </button>

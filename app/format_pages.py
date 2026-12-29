@@ -83,7 +83,7 @@ _STYLE = (
     ".skip-link:focus,.skip-link:focus-visible{top:12px}"
     "@media (max-width:640px){"
     "header.site a,nav.bc a,footer.site a,nav a,.fmt-grid a,.fmt-links a,.fmt-cta a,.fmt-secondary"
-    "{display:inline-flex;align-items:center;min-height:44px}"
+    "{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px}"
     "}"
     "</style>"
 )

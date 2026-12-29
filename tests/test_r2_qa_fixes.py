@@ -28,8 +28,39 @@ def test_ndltd_status_is_200_when_index_missing(client, monkeypatch):
 
 
 def test_ndltd_status_ready_when_index_exists(client, tmp_path, monkeypatch):
+    import sqlite3
+
     db_path = tmp_path / "thesis_index.sqlite"
-    db_path.write_bytes(b"sqlite-placeholder")
+    conn = sqlite3.connect(db_path)
+    conn.executescript(
+        """
+        CREATE TABLE theses (
+            id INTEGER PRIMARY KEY,
+            title_zh TEXT NOT NULL DEFAULT '',
+            title_en TEXT NOT NULL DEFAULT '',
+            school TEXT NOT NULL,
+            department TEXT NOT NULL,
+            year INTEGER NOT NULL,
+            degree TEXT NOT NULL DEFAULT '',
+            author TEXT NOT NULL DEFAULT '',
+            advisor TEXT NOT NULL DEFAULT '',
+            url TEXT NOT NULL DEFAULT '',
+            source_year INTEGER NOT NULL
+        );
+        CREATE TABLE thesis_advisors (
+            thesis_id INTEGER NOT NULL,
+            advisor TEXT NOT NULL,
+            PRIMARY KEY (thesis_id, advisor)
+        );
+        CREATE VIRTUAL TABLE theses_fts USING fts5(
+            title_zh, title_en, school, department, advisor, author,
+            content='theses', content_rowid='id',
+            tokenize='trigram'
+        );
+        """
+    )
+    conn.commit()
+    conn.close()
     monkeypatch.setenv("NDLTD_DB_PATH", str(db_path))
     status = client.get("/api/ndltd/status")
     assert status.status_code == 200

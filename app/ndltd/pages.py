@@ -1647,6 +1647,32 @@ def _rewrite_trend_analysis_links(html: str, kind: str) -> str:
     return _TREND_FOOTER_LINK_RE.sub(r"\1/topics/#topic-filter-bar\3", html)
 
 
+_REDUNDANT_TREND_BLOCK_RE = re.compile(
+    r"(?:<p>\s*)?<a\b[^>]*>\s*(?:在互動趨勢頁查看「[^<]*」|本主題趨勢)\s*</a>(?:\s*</p>)?",
+    re.I,
+)
+_HREF_IN_TAG_RE = re.compile(r"""href\s*=\s*["']([^"']+)["']""", re.I)
+
+
+def _drop_redundant_topic_trend_links(html: str) -> str:
+    slug = _canonical_topic_slug(html)
+    if not slug:
+        return html
+    current = f"/topics/{slug}.html"
+
+    def repl(match: re.Match[str]) -> str:
+        block = match.group(0)
+        href_match = _HREF_IN_TAG_RE.search(block)
+        if not href_match:
+            return block
+        path = urlparse(href_match.group(1)).path or href_match.group(1)
+        if path.rstrip("/") == current:
+            return ""
+        return block
+
+    return _REDUNDANT_TREND_BLOCK_RE.sub(repl, html)
+
+
 def _rewrite_topics_overview(html: str) -> str:
     html = _filter_deprecated_topic_rows(html)
     html = _apply_display_casing_topics_index(html)
@@ -1737,7 +1763,8 @@ _TOUCH_STYLE = (
     "#product-internal-links a,#spa-internal-links a,#related-topics a,"
     "#related-schools a,#related-topic-neighbors a,#topic-filter-bar a,"
     "a[href='#topic-filter-bar']"
-    "{display:inline-flex;align-items:center;min-height:44px}"
+    "{display:inline-flex;align-items:center;justify-content:center;"
+    "min-height:44px;min-width:44px}"
     "input.search,#school-filter,#topic-search,.trend-pill,.btn-secondary,"
     "button,summary{min-height:44px}"
     "}"
@@ -1797,6 +1824,8 @@ def rewrite_html(html: str, kind: str, school_id: str | None = None) -> str:
     elif kind == "overview":
         html = _rewrite_schools_overview(html)
     html = _rewrite_trend_analysis_links(html, kind)
+    if kind == "topic":
+        html = _drop_redundant_topic_trend_links(html)
     if kind in {"topic", "school", "department"}:
         html = _rewrite_honest_theses_headings(html)
     if "免費" not in html or "格式健檢" not in html:
@@ -1892,7 +1921,8 @@ def register_page_routes(app: FastAPI) -> None:
             b"#product-internal-links a,#spa-internal-links a,#related-topics a,"
             b"#related-schools a,#related-topic-neighbors a,#topic-filter-bar a,"
             b"a[href='#topic-filter-bar']"
-            b"{display:inline-flex;align-items:center;min-height:44px}"
+            b"{display:inline-flex;align-items:center;justify-content:center;"
+            b"min-height:44px;min-width:44px}"
             b"input.search,#school-filter,#topic-search,.trend-pill,.btn-secondary,"
             b"button,summary{min-height:44px}"
             b"}\n"

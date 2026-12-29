@@ -311,12 +311,30 @@ export default function App() {
   }, [job?.id, job?.status]);
 
   useEffect(() => {
-    if (!job || !["queued", "inspecting", "fixing"].includes(job.status)) return;
+    if (!job || !["queued", "inspecting", "fixing"].includes(job.status)) return undefined;
     const polledId = job.id;
-    const t = setInterval(async () => {
+    const snapshot = job;
+    let cancelled = false;
+    let timer = 0;
+    let attempt = 0;
+    const controller = new AbortController();
+    const maxAttempts = 8;
+
+    function isPermanentLookupError(err) {
+      const status = err && err.status;
+      return status === 401 || status === 403 || status === 404 || status === 410;
+    }
+
+    function schedule(delay) {
+      timer = window.setTimeout(poll, delay);
+    }
+
+    async function poll() {
+      if (cancelled || jobIdRef.current !== polledId) return;
       try {
-        const next = await api(`/api/jobs/${polledId}`);
-        if (jobIdRef.current !== polledId) return;
+        const next = await api(`/api/jobs/${polledId}`, { signal: controller.signal });
+        if (cancelled || jobIdRef.current !== polledId) return;
+        attempt = 0;
         commitJob(next);
         if (!["queued", "inspecting", "fixing"].includes(next.status)) {
           refreshJobs();
@@ -329,11 +347,32 @@ export default function App() {
           refreshEntitlement(next.id);
         }
       } catch (e) {
+        if (cancelled || controller.signal.aborted || (e && e.name === "AbortError")) return;
         if (jobIdRef.current !== polledId) return;
+        if (isPermanentLookupError(e)) {
+          setError(e.message || "找不到這份文件，請從「我的文件」重新選擇。");
+          commitJob({ ...snapshot, id: polledId, status: "error" });
+          writeLastJobId("");
+          refreshJobs();
+          return;
+        }
+        attempt += 1;
         setError(e.message);
+        if (attempt >= maxAttempts) {
+          commitJob({ ...snapshot, id: polledId, status: "error" });
+          return;
+        }
+        const backoff = Math.min(700 * 2 ** (attempt - 1), 8000);
+        schedule(backoff);
       }
-    }, 700);
-    return () => clearInterval(t);
+    }
+
+    schedule(700);
+    return () => {
+      cancelled = true;
+      controller.abort();
+      if (timer) window.clearTimeout(timer);
+    };
   }, [job]);
 
   useEffect(() => {

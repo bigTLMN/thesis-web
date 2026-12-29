@@ -48,6 +48,17 @@ STATIC_MEMBER_MAX_TOTAL_BYTES = 1024 * 1024
 _STATIC_QUERY_RE = re.compile(r"^(?:v=[A-Za-z0-9._-]{1,32})?$")
 _UNCACHEABLE_DIRECTIVES = frozenset({"private", "no-store", "no-cache"})
 _HTML_CONTENT_TYPES = ("text/html", "application/xhtml+xml")
+_MEMBER_TOUCH_CSS = (
+    ".tmf-m-input,.tmf-m-btn,.tmf-m-toggle,.tmf-m-pill,"
+    ".tmf-m-menu a,.tmf-m-menu button{min-height:44px}"
+    ".tmf-m-toggle,.tmf-m-btn,.tmf-m-foot a,.tmf-m-check a,"
+    ".tmf-m-menu a,.tmf-m-menu button{"
+    "min-width:44px;min-height:44px;display:inline-flex;"
+    "align-items:center;justify-content:center}"
+    ".tmf-m-foot a,.tmf-m-check a{min-height:44px}"
+)
+_MEMBER_TOUCH_STYLE = f'<style id="r4-member-touch">{_MEMBER_TOUCH_CSS}</style>'
+_MEMBER_TOUCH_CSS_MARK = b"r4-member-touch"
 _HINT_BLOCK_RE = re.compile(
     r"<(?P<tag>p|div|aside|section|span)\b[^>]*(?:tmf-m-hint|tmf-m-demo-tag)[^>]*>.*?</(?P=tag)>",
     re.I | re.S,
@@ -148,7 +159,7 @@ def _cacheable_static_entry(path: str, upstream: httpx.Response) -> _StaticEntry
     content_type = headers.get("content-type") or ""
     if content_type.split(";", 1)[0].strip().lower() not in allowed_types:
         return None
-    body = upstream.content
+    body = _enhance_member_css(path, upstream.content)
     if not body or len(body) > STATIC_MEMBER_MAX_ENTRY_BYTES:
         return None
     ttl = _static_ttl(directives)
@@ -418,6 +429,26 @@ def _looks_like_credential_hint(text: str) -> bool:
     return bool(_CREDENTIAL_HINT_RE.search(text))
 
 
+def _enhance_member_css(path: str, body: bytes) -> bytes:
+    if path != "/_member/member.css" or not body:
+        return body
+    if _MEMBER_TOUCH_CSS_MARK in body:
+        return body
+    extra = b"\n/* r4-member-touch */\n" + _MEMBER_TOUCH_CSS.encode("utf-8") + b"\n"
+    return body + extra
+
+
+def enhance_member_html(html: str) -> str:
+    cleaned = sanitize_member_html(html)
+    if 'id="r4-member-touch"' in cleaned or "id='r4-member-touch'" in cleaned:
+        return cleaned
+    if "</head>" in cleaned:
+        return cleaned.replace("</head>", _MEMBER_TOUCH_STYLE + "</head>", 1)
+    if "</HEAD>" in cleaned:
+        return cleaned.replace("</HEAD>", _MEMBER_TOUCH_STYLE + "</HEAD>", 1)
+    return _MEMBER_TOUCH_STYLE + cleaned
+
+
 def sanitize_member_html(html: str) -> str:
     def drop_hint_block(match: re.Match[str]) -> str:
         block = match.group(0)
@@ -445,7 +476,7 @@ def _maybe_sanitize_member_html(safe_path: str, upstream_resp: httpx.Response) -
     except (LookupError, UnicodeDecodeError):
         html = body.decode("utf-8", errors="replace")
         charset = "utf-8"
-    cleaned = sanitize_member_html(html)
+    cleaned = enhance_member_html(html)
     if cleaned == html:
         return body
     try:
@@ -455,8 +486,12 @@ def _maybe_sanitize_member_html(safe_path: str, upstream_resp: httpx.Response) -
 
 
 def _passthrough_response(safe_path: str, upstream_resp: httpx.Response) -> Response:
+    content = _maybe_sanitize_member_html(safe_path, upstream_resp)
+    content_type = (upstream_resp.headers.get("content-type") or "").split(";", 1)[0].strip().lower()
+    if safe_path == "/_member/member.css" or content_type == "text/css":
+        content = _enhance_member_css("/_member/member.css", content)
     response = Response(
-        content=_maybe_sanitize_member_html(safe_path, upstream_resp),
+        content=content,
         status_code=upstream_resp.status_code,
     )
     for name in FORWARD_RESPONSE_HEADERS:

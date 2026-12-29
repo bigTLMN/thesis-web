@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 import sqlite3
+import threading
 import time
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
@@ -36,6 +37,9 @@ DB_MISSING_DETAIL = "論文索引資料庫尚未就緒，請稍後再試。"
 TRENDS_MISSING_DETAIL = "研究趨勢快取尚未就緒，請稍後再試。"
 NDLTD_POOL_WORKERS = 4
 _NDLTD_EXECUTOR = ThreadPoolExecutor(max_workers=NDLTD_POOL_WORKERS, thread_name_prefix="ndltd-query")
+_READY_LOCK = threading.Lock()
+_READY_CACHE: dict[str, object] = {"key": None, "ready": False}
+_REQUIRED_TABLES = ("theses", "thesis_advisors", "theses_fts")
 
 
 def resolve_db_path() -> Path:
@@ -52,12 +56,61 @@ def resolve_trends_cache() -> Path:
     return default_data_dir() / "trends_cache.json"
 
 
+def clear_ndltd_ready_cache() -> None:
+    with _READY_LOCK:
+        _READY_CACHE["key"] = None
+        _READY_CACHE["ready"] = False
+
+
+def _db_identity(path: Path) -> tuple:
+    stat = path.stat()
+    return (
+        str(path.resolve()),
+        int(getattr(stat, "st_mtime_ns", int(stat.st_mtime * 1_000_000_000))),
+        int(stat.st_size),
+        int(getattr(stat, "st_ino", 0) or 0),
+        int(getattr(stat, "st_dev", 0) or 0),
+    )
+
+
+def _validate_index_schema(path: Path) -> bool:
+    try:
+        conn = sqlite3.connect(_sqlite_ro_uri(path), uri=True)
+    except sqlite3.Error:
+        return False
+    try:
+        names = {
+            row[0]
+            for row in conn.execute("SELECT name FROM sqlite_master WHERE type IN ('table', 'view')")
+        }
+        if any(name not in names for name in _REQUIRED_TABLES):
+            return False
+        conn.execute("SELECT id FROM theses LIMIT 1").fetchone()
+        conn.execute("SELECT thesis_id FROM thesis_advisors LIMIT 1").fetchone()
+        conn.execute("SELECT rowid FROM theses_fts LIMIT 1").fetchone()
+        return True
+    except sqlite3.Error:
+        return False
+    finally:
+        conn.close()
+
+
 def ndltd_index_ready() -> bool:
     db_path = resolve_db_path()
     try:
-        return db_path.exists() and db_path.is_file()
+        if not db_path.exists() or not db_path.is_file():
+            return False
+        key = _db_identity(db_path)
     except OSError:
         return False
+    with _READY_LOCK:
+        if _READY_CACHE["key"] == key:
+            return bool(_READY_CACHE["ready"])
+    ready = _validate_index_schema(db_path)
+    with _READY_LOCK:
+        _READY_CACHE["key"] = key
+        _READY_CACHE["ready"] = ready
+    return ready
 
 
 def _sqlite_ro_uri(path: Path) -> str:
@@ -67,6 +120,11 @@ def _sqlite_ro_uri(path: Path) -> str:
 
 def connect_ro(path: Path | None = None) -> sqlite3.Connection:
     db_path = path or resolve_db_path()
+    if path is None:
+        if not ndltd_index_ready():
+            raise HTTPException(status_code=503, detail=DB_MISSING_DETAIL)
+    elif not db_path.exists() or not db_path.is_file() or not _validate_index_schema(db_path):
+        raise HTTPException(status_code=503, detail=DB_MISSING_DETAIL)
     if not db_path.exists() or not db_path.is_file():
         raise HTTPException(status_code=503, detail=DB_MISSING_DETAIL)
     try:
