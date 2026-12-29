@@ -218,6 +218,7 @@ export default function App() {
   const [jobs, setJobs] = useState([]);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [pollError, setPollError] = useState("");
   const [activePara, setActivePara] = useState(null);
   const [selected, setSelected] = useState({});
   const [editRules, setEditRules] = useState(null);
@@ -260,6 +261,7 @@ export default function App() {
   const fileInputRef = useRef(null);
   const completedTrackedRef = useRef(new Set());
   const jobIdRef = useRef(null);
+  const jobOpenSeqRef = useRef(0);
   const searchInputRef = useRef(null);
   const actionLockRef = useRef(false);
 
@@ -335,6 +337,7 @@ export default function App() {
         const next = await api(`/api/jobs/${polledId}`, { signal: controller.signal });
         if (cancelled || jobIdRef.current !== polledId) return;
         attempt = 0;
+        setPollError("");
         commitJob(next);
         if (!["queued", "inspecting", "fixing"].includes(next.status)) {
           refreshJobs();
@@ -350,6 +353,7 @@ export default function App() {
         if (cancelled || controller.signal.aborted || (e && e.name === "AbortError")) return;
         if (jobIdRef.current !== polledId) return;
         if (isPermanentLookupError(e)) {
+          setPollError("");
           setError(e.message || "找不到這份文件，請從「我的文件」重新選擇。");
           commitJob({ ...snapshot, id: polledId, status: "error" });
           writeLastJobId("");
@@ -357,7 +361,7 @@ export default function App() {
           return;
         }
         attempt += 1;
-        setError(e.message);
+        setPollError(e.message);
         if (attempt >= maxAttempts) {
           commitJob({ ...snapshot, id: polledId, status: "error" });
           return;
@@ -609,6 +613,10 @@ export default function App() {
       paymentHint("請選擇 NT$149 單次修復（需先完成健檢）或 NT$399 論文季方案以解鎖。");
     }
   }
+  function beginJobSelection() {
+    jobOpenSeqRef.current += 1;
+    return jobOpenSeqRef.current;
+  }
   function commitJob(next) {
     jobIdRef.current = next?.id ?? null;
     setJob(next);
@@ -632,6 +640,8 @@ export default function App() {
   }
 
   async function enterCreatedJob(created) {
+    beginJobSelection();
+    setPollError("");
     commitJob(created);
     setParagraphs([]);
     setSelected({});
@@ -943,6 +953,7 @@ export default function App() {
 
   async function removeJob() {
     if (!job) return;
+    beginJobSelection();
     await api(`/api/jobs/${job.id}`, { method: "DELETE" });
     commitJob(null);
     setParagraphs([]);
@@ -964,33 +975,54 @@ export default function App() {
   }
 
   async function openJob(id) {
-    const next = await api(`/api/jobs/${id}`);
-    commitJob(next);
-    setMobilePane("inspect");
-    if (next.profile_id) {
-      markUserProfileChoice();
-      setProfileId(next.profile_id);
+    const seq = beginJobSelection();
+    setPollError("");
+    try {
+      const next = await api(`/api/jobs/${id}`);
+      if (seq !== jobOpenSeqRef.current) return;
+      setError("");
+      commitJob(next);
+      setMobilePane("inspect");
+      if (next.profile_id) {
+        markUserProfileChoice();
+        setProfileId(next.profile_id);
+      }
+      const sel = {};
+      (next.findings || []).forEach((f) => {
+        if (f.autofixable) sel[f.id] = true;
+      });
+      setSelected(sel);
+      setCollected([]);
+      setQueueOpen(false);
+      setDiffMode("inline");
+      setAiResult(null);
+      setAiPanel(null);
+      setActiveFindingId(null);
+      setFindingFilter("all");
+      setCategoryFilter(null);
+      setCustomSelect(false);
+      setOpenGuides({});
+      setSearchQuery("");
+      setSearchIndex(0);
+      await loadParagraphs(id);
+      if (seq !== jobOpenSeqRef.current) return;
+      await refreshAiStatus();
+      if (seq !== jobOpenSeqRef.current) return;
+      await refreshEntitlement(id);
+    } catch (err) {
+      if (seq !== jobOpenSeqRef.current) return;
+      const status = err && err.status;
+      const permanent = status === 401 || status === 403 || status === 404 || status === 410;
+      setError((err && err.message) || "找不到這份文件，請從「我的文件」重新選擇。");
+      if (permanent) {
+        if (readLastJobId() === id) writeLastJobId("");
+        try {
+          await refreshJobs();
+        } catch {
+          /* 列表重新整理失敗時仍保留原本的錯誤訊息 */
+        }
+      }
     }
-    const sel = {};
-    (next.findings || []).forEach((f) => {
-      if (f.autofixable) sel[f.id] = true;
-    });
-    setSelected(sel);
-    setCollected([]);
-    setQueueOpen(false);
-    setDiffMode("inline");
-    setAiResult(null);
-    setAiPanel(null);
-    setActiveFindingId(null);
-    setFindingFilter("all");
-    setCategoryFilter(null);
-    setCustomSelect(false);
-    setOpenGuides({});
-    setSearchQuery("");
-    setSearchIndex(0);
-    await loadParagraphs(id);
-    await refreshAiStatus();
-    await refreshEntitlement(id);
   }
 
   async function reinspectJobWithProfile(targetJob, nextProfileId) {
@@ -1210,7 +1242,8 @@ export default function App() {
 
   const headerStatus = busy
     || (job ? `${STATUS_LABEL[job.status] || job.status} · ${job.orig_name}` : "公開使用 · 上傳後即可健檢");
-  const statusTone = error ? "is-error" : busy || (job && ["queued", "inspecting", "fixing"].includes(job.status)) ? "is-busy" : job ? "is-ready" : "";
+  const visibleError = error || pollError;
+  const statusTone = visibleError ? "is-error" : busy || (job && ["queued", "inspecting", "fixing"].includes(job.status)) ? "is-busy" : job ? "is-ready" : "";
 
   function renderProfileEditor() {
     if (!editRules) return null;
@@ -1517,7 +1550,7 @@ export default function App() {
             ) : (
               <p className="hero-lead">{paymentsMessage || "目前尚未開放付款"}。你仍可免費健檢與試玩範例論文。</p>
             )}
-            {error ? <div className="banner banner-error">{error}</div> : null}
+            {visibleError ? <div className="banner banner-error">{visibleError}</div> : null}
             <LandingSections onSelectPlan={startCheckout} busy={busy || payBusy} showIntro={false} paymentsEnabled={paymentsEnabled} />
             <OrdersPanel orders={orders} job={job} payBusy={payBusy} onBindOrder={bindUnfulfilledOrder} />
             <PricingInquiryForm />
@@ -1541,7 +1574,7 @@ export default function App() {
           <div className="landing-inner landing-inner-wide">
             <h1 className="hero-title">口試練習</h1>
             <p className="hero-lead">可貼上摘要或上傳文字檔，產生口試練習題。這不會改動你的論文檔案。</p>
-            {error ? <div className="banner banner-error">{error}</div> : null}
+            {visibleError ? <div className="banner banner-error">{visibleError}</div> : null}
             <OralPanel unlockEpoch={unlockEpoch} onNeedUnlock={requestUnlock} paymentsEnabled={paymentsEnabled} />
           </div>
         </section>
@@ -1555,7 +1588,7 @@ export default function App() {
             <p className="hero-lead">上傳 Word 論文後，系統會依所選的參考格式規則健檢，用白話告訴你哪裡要改、以及在 Word 裡怎麼調。這是參考規則，不是系所正式規定。</p>
 
             {busy ? <div className="banner banner-busy"><span className="spinner" />{busy}</div> : null}
-            {error ? <div className="banner banner-error">{error}</div> : null}
+            {visibleError ? <div className="banner banner-error">{visibleError}</div> : null}
             {aiNotice ? <div className="banner banner-notice">{aiNotice}</div> : null}
 
             <div className="upload-card" id="upload">
@@ -1736,7 +1769,7 @@ export default function App() {
               <button className="btn btn-danger" type="button" disabled={!job} onClick={removeJob}>刪除檔案</button>
             </div>
             {busy ? <div className="banner banner-busy"><span className="spinner" />{busy}</div> : null}
-            {error ? <div className="banner banner-error">{error}</div> : null}
+            {visibleError ? <div className="banner banner-error">{visibleError}</div> : null}
             {aiNotice ? <div className="banner banner-notice">{aiNotice}</div> : null}
 
             <UnlockPanel

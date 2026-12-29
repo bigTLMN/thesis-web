@@ -133,6 +133,24 @@ def test_empty_and_incomplete_ndltd_databases_are_not_ready(client, tmp_path, mo
     assert ndltd_index_ready() is False
     assert client.get("/api/ndltd/status").json().get("ready") is False
 
+    partial = tmp_path / "partial-schema.sqlite"
+    conn = sqlite3.connect(partial)
+    conn.execute("CREATE TABLE theses(id)")
+    conn.execute("CREATE TABLE thesis_advisors(thesis_id)")
+    conn.execute("CREATE VIRTUAL TABLE theses_fts USING fts5(title_zh)")
+    conn.commit()
+    conn.close()
+    monkeypatch.setenv("NDLTD_DB_PATH", str(partial))
+    from app.ndltd import query as ndltd_query
+
+    if hasattr(ndltd_query, "clear_ndltd_ready_cache"):
+        ndltd_query.clear_ndltd_ready_cache()
+    assert ndltd_query._validate_index_schema(partial) is False
+    assert ndltd_index_ready() is False
+    assert client.get("/api/ndltd/status").json().get("ready") is False
+    schools = client.get("/api/ndltd/schools", params={"include_departments": False})
+    assert schools.status_code == 503
+
 
 def test_valid_ndltd_schema_is_ready_and_cached(client, tmp_path, monkeypatch):
     from app.ndltd import query as ndltd_query

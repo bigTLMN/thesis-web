@@ -40,6 +40,22 @@ _NDLTD_EXECUTOR = ThreadPoolExecutor(max_workers=NDLTD_POOL_WORKERS, thread_name
 _READY_LOCK = threading.Lock()
 _READY_CACHE: dict[str, object] = {"key": None, "ready": False}
 _REQUIRED_TABLES = ("theses", "thesis_advisors", "theses_fts")
+_REQUIRED_COLUMNS = {
+    "theses": (
+        "id",
+        "title_zh",
+        "title_en",
+        "school",
+        "department",
+        "year",
+        "degree",
+        "author",
+        "advisor",
+        "url",
+    ),
+    "thesis_advisors": ("thesis_id", "advisor"),
+    "theses_fts": ("title_zh", "title_en", "school", "department", "advisor", "author"),
+}
 
 
 def resolve_db_path() -> Path:
@@ -85,8 +101,11 @@ def _validate_index_schema(path: Path) -> bool:
         }
         if any(name not in names for name in _REQUIRED_TABLES):
             return False
-        conn.execute("SELECT id FROM theses LIMIT 1").fetchone()
-        conn.execute("SELECT thesis_id FROM thesis_advisors LIMIT 1").fetchone()
+        for table, columns in _REQUIRED_COLUMNS.items():
+            present = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+            if any(column not in present for column in columns):
+                return False
+            conn.execute(f"SELECT {', '.join(columns)} FROM {table} LIMIT 1").fetchone()
         conn.execute("SELECT rowid FROM theses_fts LIMIT 1").fetchone()
         return True
     except sqlite3.Error:
