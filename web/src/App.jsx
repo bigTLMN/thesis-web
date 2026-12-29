@@ -757,12 +757,15 @@ export default function App() {
 
   async function downloadFixed() {
     if (!job) return;
+    const requestJobId = job.id;
+    const origName = job.orig_name;
     try {
-      await download(`/api/jobs/${job.id}/download/fixed`, job.orig_name.replace(/\.docx$/i, "") + "_fixed.docx");
+      await download(`/api/jobs/${requestJobId}/download/fixed`, origName.replace(/\.docx$/i, "") + "_fixed.docx");
     } catch (err) {
+      if (jobIdRef.current !== requestJobId) return;
       if (err.status === 402) {
         paymentHint(paymentRequiredMessage(err));
-        await refreshEntitlement(job.id);
+        await refreshEntitlement(requestJobId);
         return;
       }
       if (!isUnlocked()) {
@@ -889,7 +892,9 @@ export default function App() {
       });
       setSelected(sel);
       await loadParagraphs(next.id);
+      if (jobIdRef.current !== requestJobId) return;
       await refreshJobs();
+      if (jobIdRef.current !== requestJobId) return;
       if (next.status === "fixed" || result.status === "fixed") {
         await download(
           result.download_url || `/api/jobs/${requestJobId}/download/fixed`,
@@ -970,6 +975,7 @@ export default function App() {
     try {
       await api(`/api/jobs/${deletedId}`, { method: "DELETE" });
     } catch (err) {
+      if (jobIdRef.current !== deletedId) return;
       setError(`無法刪除「${deletedName}」：${(err && err.message) || "請稍後再試"}`);
       return;
     }

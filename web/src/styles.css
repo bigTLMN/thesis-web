@@ -2247,6 +2247,11 @@ input[type="file"] {
     min-height: 44px;
   }
 
+  .doc-search-input {
+    min-height: 44px;
+    height: 44px;
+  }
+
   .health-ring-wrap,
   .health-ring {
     width: 80px;
