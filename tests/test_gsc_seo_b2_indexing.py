@@ -408,7 +408,7 @@ def test_topic_catalog_and_school_names_read_only_file_prefixes(repo_seo_pages, 
 
     def tracking_open(self, *args, **kwargs):
         handle = original_open(self, *args, **kwargs)
-        path_str = str(self)
+        path_str = str(self).replace("\\", "/")
         if self.suffix == ".html" and ("/topics/" in path_str or "/schools/" in path_str):
             original_read = handle.read
 
@@ -420,7 +420,7 @@ def test_topic_catalog_and_school_names_read_only_file_prefixes(repo_seo_pages, 
         return handle
 
     def forbidden_full_read(self, *args, **kwargs):
-        path_str = str(self)
+        path_str = str(self).replace("\\", "/")
         if self.suffix == ".html" and ("/topics/" in path_str or "/schools/" in path_str):
             raise AssertionError(f"full read_text() used for {path_str}")
         return original_read_text(self, *args, **kwargs)

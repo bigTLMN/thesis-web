@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import tempfile
 import zipfile
 from pathlib import Path
@@ -17,17 +18,25 @@ def _w(tag: str) -> str:
 
 
 def _temp_files_over(limit: int) -> set[tuple[str, int]]:
-    roots = {Path(tempfile.gettempdir()), Path("/tmp"), Path("/var/tmp")}
+    from app.config import DATA_DIR
+
+    roots = {DATA_DIR, Path("/tmp"), Path("/var/tmp")}
+    if os.name != "nt":
+        roots.add(Path(tempfile.gettempdir()))
     found: set[tuple[str, int]] = set()
     for root in roots:
         if not root.exists():
             continue
-        for path in root.rglob("*"):
-            try:
-                if path.is_file() and path.stat().st_size > limit:
-                    found.add((str(path), path.stat().st_size))
-            except OSError:
-                continue
+        try:
+            walker = root.rglob("*")
+            for path in walker:
+                try:
+                    if path.is_file() and path.stat().st_size > limit:
+                        found.add((str(path), path.stat().st_size))
+                except OSError:
+                    continue
+        except OSError:
+            continue
     return found
 
 

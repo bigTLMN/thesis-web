@@ -88,13 +88,15 @@
       h2 { font-size: 22px; font-weight: 600; line-height: 1.3; letter-spacing: -0.3px; }
       h3 { font-size: 18px; font-weight: 600; line-height: 1.4; }
       #static-fallback { font-family: Inter, "Noto Sans TC", system-ui, sans-serif; color: #0a0a0a; background: #fff; }
-      #static-fallback .app-shell { min-height: 100vh; max-width: 100%; overflow-x: hidden; background: #fff; }
+      #static-fallback .app-shell { position: relative; min-height: 100vh; max-width: 100%; overflow-x: hidden; background: #fff; }
       #static-fallback .app-header { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 56px; padding: 0 24px; background: #fff; border-bottom: 1px solid #e5e5e5; }
       #static-fallback .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
-      #static-fallback .brand-home { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
+      #static-fallback .skip-link { position: absolute; left: 12px; top: -48px; z-index: 40; display: inline-flex; align-items: center; min-height: 44px; padding: 8px 14px; background: #fff; color: #0a0a0a; border: 1px solid #e5e5e5; border-radius: 8px; text-decoration: none; }
+      #static-fallback .skip-link:focus { top: 12px; }
+      #static-fallback .brand-home { display: flex; align-items: center; gap: 10px; min-height: 44px; color: inherit; text-decoration: none; }
       #static-fallback .brand-mark { width: 22px; height: 22px; border-radius: 9999px; background: #00d4a4; box-shadow: inset 0 0 0 5px #fff, 0 0 0 1px #00d4a4; flex: 0 0 auto; }
       #static-fallback .brand-name { font-size: 15px; font-weight: 600; letter-spacing: -0.02em; color: #0a0a0a; white-space: nowrap; }
-      #static-fallback .nav-toggle { display: none; min-height: 36px; padding: 6px 12px; border: 1px solid #e5e5e5; border-radius: 9999px; background: #fff; cursor: pointer; }
+      #static-fallback .nav-toggle { display: none; min-height: 44px; min-width: 44px; padding: 6px 12px; border: 1px solid #e5e5e5; border-radius: 9999px; background: #fff; cursor: pointer; }
       #static-fallback .site-nav { display: flex; align-items: center; gap: 14px; flex: 1 1 auto; min-width: 0; }
       #static-fallback .site-nav a { color: #3a3a3c; text-decoration: none; font-size: 14px; white-space: nowrap; }
       #static-fallback .header-end { display: flex; align-items: center; justify-content: flex-end; gap: 12px; min-width: 0; flex: 0 1 auto; margin-left: auto; }
@@ -185,6 +187,7 @@
     <div id="root">
       <div id="static-fallback">
         <div class="app-shell">
+          <a class="skip-link" href="#main-content">跳至主要內容</a>
           <header class="app-header">
             <div class="brand">
               <a class="brand-home" href="/">
@@ -210,6 +213,7 @@
               <span data-tmf-member-slot></span>
             </div>
           </header>
+          <div id="main-content">
           <section class="landing">
             <div class="landing-inner">
               <div class="hero-kicker">免帳號即可使用 · 檔案 7 天後自動清除</div>
@@ -344,6 +348,7 @@
               </p>
             </div>
           </section>
+          </div>
         </div>
       </div>
     </div>

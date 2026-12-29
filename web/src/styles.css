@@ -140,6 +140,7 @@ h3 {
 }
 
 .app-shell {
+  position: relative;
   min-height: 100vh;
   max-width: 100%;
   overflow-x: hidden;
@@ -184,17 +185,46 @@ h3 {
   white-space: nowrap;
 }
 
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -48px;
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  background: var(--canvas);
+  color: var(--text-primary);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  text-decoration: none;
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+  top: 12px;
+  outline: 2px solid var(--brand-green);
+  outline-offset: 2px;
+}
+
+#main-content:focus {
+  outline: none;
+}
+
 .brand-home {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-height: 44px;
   color: inherit;
   text-decoration: none;
 }
 
 .nav-toggle {
   display: none;
-  min-height: 36px;
+  min-height: 44px;
+  min-width: 44px;
   padding: 6px 12px;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-full);
@@ -420,7 +450,7 @@ h3 {
 }
 
 .btn-sm {
-  min-height: 36px;
+  min-height: 44px;
   padding: 6px 12px;
   font-size: 13px;
 }
@@ -2210,7 +2240,7 @@ input[type="file"] {
   }
 
   .btn-sm {
-    min-height: 36px;
+    min-height: 44px;
   }
 
   .health-ring-wrap,
@@ -2485,6 +2515,9 @@ input[type="file"] {
 .landing-more a,
 .landing-back a {
   color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
 
 .file-retention-note,
@@ -2497,6 +2530,9 @@ input[type="file"] {
 
 .file-retention-note a {
   color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
 
 .boot-inline {
@@ -2518,6 +2554,9 @@ input[type="file"] {
 
 .site-footer a {
   color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
 
 .finding-howto {
@@ -2574,8 +2613,17 @@ input[type="file"] {
   }
 
   .site-nav a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
     padding: 10px 4px;
     border-top: 1px solid var(--hairline);
+  }
+
+  [data-tmf-member-slot] a,
+  [data-tmf-member-slot] button {
+    min-height: 44px;
+    min-width: 44px;
   }
 
   .header-status {
@@ -2585,6 +2633,12 @@ input[type="file"] {
 
 .ndltd-panel {
   text-align: left;
+}
+
+.ndltd-panel a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
 
 .ndltd-form {

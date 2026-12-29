@@ -1405,6 +1405,7 @@ html,body{overflow-x:hidden}
 .overview-cards-table td:first-child{grid-column:1 / -1;text-align:left;font-size:1.02rem;font-weight:700;border-bottom:1px solid #eef3f8;padding:0 0 6px}
 .overview-cards-table td:not(:first-child)::before{content:attr(data-label);display:block;font-size:.75rem;color:#52606d;font-weight:500}
 .tablewrap{overflow-x:hidden}
+.overview-cards-table a,.schools a,table a{display:inline-flex;align-items:center;min-height:44px}
 }
 </style>
 """.strip()
@@ -1629,6 +1630,14 @@ def _rewrite_readable_rank_thresholds(html: str) -> str:
         "僅納入 c112 >= 20 且 total >= 50 的主題",
         "僅納入 112 學年至少 20 篇、三學年合計至少 50 篇的主題",
     )
+    html = html.replace(
+        "上升分數＝占比標準化成長率 × min(1, 112 學年篇數 ÷ 50)",
+        "112 學年篇數未滿 50 篇時，上升分數會按比例打折",
+    )
+    html = html.replace(
+        "上升分數＝占比標準化成長率 × min(1, 112 學年篇數 ÷ 50)。",
+        "112 學年篇數未滿 50 篇時，上升分數會按比例打折。",
+    )
     return _RANK_THRESHOLD_RE.sub("112 學年至少 20 篇、三學年合計至少 50 篇", html)
 
 
@@ -1825,7 +1834,19 @@ def register_page_routes(app: FastAPI) -> None:
         path = safe_file(root, "assets", "style.css")
         if path is None:
             raise _not_found()
-        return conditional_public_response(request, path.read_bytes(), CSS_TYPE, _PUBLIC_CSS_CACHE)
+        css = path.read_bytes()
+        extra = (
+            b"\n@media (max-width:640px){"
+            b"header.site a,nav.bc a,.schools a,table a,ol.rank a,.tags a,"
+            b"footer.site a,nav a,"
+            b"#product-internal-links a,#spa-internal-links a,#related-topics a,"
+            b"#related-schools a,#related-topic-neighbors a"
+            b"{display:inline-flex;align-items:center;min-height:44px}"
+            b"}\n"
+        )
+        if b"min-height:44px" not in css:
+            css = css + extra
+        return conditional_public_response(request, css, CSS_TYPE, _PUBLIC_CSS_CACHE)
 
     @app.api_route("/schools/{sid}", methods=["GET", "HEAD"])
     def school_redirect(sid: str) -> RedirectResponse:

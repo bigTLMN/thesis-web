@@ -170,7 +170,7 @@ def test_existing_school_hash_pages_and_sitemap_intact(client):
     assert len(school_dirs) == 143
     sitemap = client.get("/sitemap-schools.xml")
     assert sitemap.status_code == 200
-    assert sitemap.content == (REPO_PAGES / "sitemap-schools.xml").read_bytes()
+    assert sitemap.content.replace(b"\r\n", b"\n") == (REPO_PAGES / "sitemap-schools.xml").read_bytes().replace(b"\r\n", b"\n")
     locs = [n.text for n in ElementTree.fromstring(sitemap.content).findall("sm:url/sm:loc", NS)]
     hash_locs = [loc for loc in locs if re.search(r"/schools/s-[0-9a-f]+/", loc or "")]
     files = list((REPO_PAGES / "schools").rglob("index.html"))

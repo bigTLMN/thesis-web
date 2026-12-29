@@ -529,17 +529,47 @@ _HTML_404 = """<!doctype html>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>找不到頁面｜論文格式健檢</title>
+    <meta name="description" content="這個網址沒有對應的內容。請回到論文格式健檢首頁重新開始。" />
     <meta name="robots" content="noindex" />
+    <link rel="canonical" href="https://thesis.tmfdesk.com/" />
     <link rel="icon" href="/favicon.ico" />
     <link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
     <meta name="theme-color" content="#122a4a" />
+    <style>
+      body { margin: 0; font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif; color: #0a0a0a; background: #fff; line-height: 1.7; }
+      header, main, footer { max-width: 760px; margin: 0 auto; padding: 0 20px; }
+      header { padding-top: 28px; }
+      header p a, nav a, .home-link { color: #0a0a0a; display: inline-flex; align-items: center; min-height: 44px; }
+      nav { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0 24px; }
+      h1 { font-size: 32px; line-height: 1.25; }
+      p { color: #3a3a3c; }
+      .home-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 10px 18px; border: 1px solid #0a0a0a; border-radius: 9999px; text-decoration: none; font-weight: 500; }
+      footer { padding: 32px 20px 48px; color: #5a5a5c; font-size: 14px; }
+    </style>
   </head>
   <body>
-    <h1>找不到頁面</h1>
-    <p>這個網址沒有對應的內容。</p>
-    <p><a href="/">回首頁</a></p>
+    <header>
+      <p><a href="/">論文格式健檢</a></p>
+      <nav aria-label="網站導覽">
+        <a href="/">開始健檢</a>
+        <a href="/guide">使用說明</a>
+        <a href="/pricing">價格與訂單</a>
+        <a href="/oral">口試練習</a>
+        <a href="/schools/">論文資料庫</a>
+        <a href="/topics/">論文主題</a>
+        <a href="/about">關於本站</a>
+      </nav>
+    </header>
+    <main>
+      <h1>找不到頁面</h1>
+      <p>這個網址沒有對應的內容。</p>
+      <p><a class="home-link" href="/">回首頁</a></p>
+    </main>
+    <footer>
+      <p>本站提供論文格式檢查說明，實際繳交仍以學校與系所規定為準。</p>
+    </footer>
   </body>
 </html>
 """
@@ -763,7 +793,12 @@ async def security_middleware(request: Request, call_next):
 async def thesis_http_exception_handler(request: Request, exc: StarletteHTTPException):
     if exc.status_code == 404 and _wants_browser_html_404(request):
         return _apply_security_headers(
-            HTMLResponse(_HTML_404, status_code=404, media_type="text/html; charset=utf-8")
+            HTMLResponse(
+                _HTML_404,
+                status_code=404,
+                media_type="text/html; charset=utf-8",
+                headers={"Cache-Control": "no-store"},
+            )
         )
     if isinstance(exc.detail, dict):
         return _apply_security_headers(JSONResponse(exc.detail, status_code=exc.status_code))
@@ -802,17 +837,29 @@ def sitemap_xml(request: Request) -> Response:
 
 @app.get("/privacy")
 def privacy_page() -> HTMLResponse:
-    return HTMLResponse(PRIVACY_HTML, media_type="text/html; charset=utf-8")
+    return HTMLResponse(
+        PRIVACY_HTML,
+        media_type="text/html; charset=utf-8",
+        headers={"Cache-Control": _PUBLIC_HTML_CACHE},
+    )
 
 
 @app.get("/terms")
 def terms_page() -> HTMLResponse:
-    return HTMLResponse(TERMS_HTML, media_type="text/html; charset=utf-8")
+    return HTMLResponse(
+        TERMS_HTML,
+        media_type="text/html; charset=utf-8",
+        headers={"Cache-Control": _PUBLIC_HTML_CACHE},
+    )
 
 
 @app.get("/about")
 def about_page() -> HTMLResponse:
-    return HTMLResponse(ABOUT_HTML, media_type="text/html; charset=utf-8")
+    return HTMLResponse(
+        ABOUT_HTML,
+        media_type="text/html; charset=utf-8",
+        headers={"Cache-Control": _PUBLIC_HTML_CACHE},
+    )
 
 
 @app.get("/favicon.ico")

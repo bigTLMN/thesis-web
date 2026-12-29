@@ -5,7 +5,7 @@ body { margin: 0; font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif;
 header, main, footer { max-width: 760px; margin: 0 auto; padding: 0 20px; }
 header { padding-top: 28px; }
 nav { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0 24px; }
-nav a { color: #0a0a0a; }
+nav a, header p a { color: #0a0a0a; display: inline-flex; align-items: center; min-height: 44px; }
 h1 { font-size: 32px; line-height: 1.25; }
 h2 { font-size: 20px; margin-top: 28px; }
 p, li { color: #3a3a3c; }
@@ -13,16 +13,24 @@ footer { padding: 32px 20px 48px; color: #5a5a5c; font-size: 14px; }
 """
 
 
-def _render(title: str, body: str, path: str) -> str:
+def _render(title: str, body: str, path: str, description: str) -> str:
     canonical = f"https://thesis.tmfdesk.com{path}"
+    full_title = f"{title}｜論文格式健檢"
     return f"""<!doctype html>
 <html lang="zh-Hant">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{title}｜論文格式健檢</title>
+    <title>{full_title}</title>
+    <meta name="description" content="{description}" />
     <link rel="canonical" href="{canonical}" />
     <meta name="robots" content="noindex" />
+    <meta property="og:title" content="{full_title}" />
+    <meta property="og:description" content="{description}" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="{canonical}" />
+    <meta property="og:image" content="https://thesis.tmfdesk.com/og-image.png?v=2" />
+    <meta property="og:locale" content="zh_TW" />
     <link rel="icon" href="/favicon.ico" />
     <link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
@@ -74,6 +82,7 @@ PRIVACY_HTML = _render(
       <p>若對資料處理有疑問，請透過本站公開頁面所提供的網站資訊與管理者聯繫。</p>
     """,
     "/privacy",
+    "說明論文格式健檢如何處理上傳檔案、匿名工作階段與資料保存期限。",
 )
 
 TERMS_HTML = _render(
@@ -99,6 +108,7 @@ TERMS_HTML = _render(
       <p>本站可能更新本頁說明。更新後繼續使用，即表示你了解新的內容。</p>
     """,
     "/terms",
+    "說明論文格式健檢的服務範圍、使用限制與責任範圍。",
 )
 
 ABOUT_HTML = _render(
@@ -118,4 +128,5 @@ ABOUT_HTML = _render(
       <p>論文統計頁整理自國家圖書館公開書目資料，僅提供書目資訊，不提供論文全文。</p>
     """,
     "/about",
+    "介紹論文格式健檢能協助檢查的 Word 論文格式項目，以及本站不能取代的事項。",
 )

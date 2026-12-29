@@ -67,11 +67,17 @@ def upload_tmp_dir() -> Path:
 def clear_upload_tmp() -> None:
     path = upload_tmp_dir()
     for item in path.iterdir():
-        try:
-            if item.is_file() or item.is_symlink():
-                item.unlink()
-        except FileNotFoundError:
-            continue
+        for attempt in range(8):
+            try:
+                if item.is_file() or item.is_symlink():
+                    item.unlink()
+                break
+            except FileNotFoundError:
+                break
+            except PermissionError:
+                if attempt == 7:
+                    break
+                time.sleep(0.05)
 
 
 def max_concurrent_uploads() -> int:
@@ -547,6 +553,7 @@ class UploadGuardMiddleware:
                 scope,
                 receive,
                 send,
+                headers={"Connection": "close"},
             )
             return
 
@@ -578,6 +585,7 @@ class UploadGuardMiddleware:
                     scope,
                     receive,
                     send,
+                    headers={"Connection": "close"},
                 )
                 return
             except _QuotaExceeded:
@@ -674,6 +682,7 @@ class UploadGuardMiddleware:
                 scope,
                 receive,
                 send,
+                headers={"Connection": "close"},
             )
             return
 
@@ -705,6 +714,7 @@ class UploadGuardMiddleware:
                     scope,
                     receive,
                     send,
+                    headers={"Connection": "close"},
                 )
                 return
             except _QuotaExceeded:

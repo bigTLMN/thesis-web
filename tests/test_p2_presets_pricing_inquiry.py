@@ -62,7 +62,8 @@ def repo_pages(monkeypatch):
 
 def test_existing_five_presets_unchanged():
     for pid, digest in ORIGINAL_FIVE_SHA256.items():
-        assert hashlib.sha256((PROFILES / f"{pid}.json").read_bytes()).hexdigest() == digest, pid
+        payload = (PROFILES / f"{pid}.json").read_bytes().replace(b"\r\n", b"\n")
+        assert hashlib.sha256(payload).hexdigest() == digest, pid
     assert BUILTIN_ORDER[:6] == (
         "tw-thesis-default", "ntu-thesis", "nthu-thesis", "nycu-thesis", "ncku-thesis", "nccu-thesis",
     )

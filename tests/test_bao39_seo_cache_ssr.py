@@ -534,7 +534,8 @@ def test_spa_subroutes_meta_jsonld_ssr_and_cta(client):
             faq_page = next(node for node in graph if node.get("@type") == "FAQPage")
             entities = faq_page["mainEntity"]
             assert len(entities) == 5
-            for entity, (question, answer) in zip(entities, faq_items, strict=True):
+            assert len(entities) == len(faq_items)
+            for entity, (question, answer) in zip(entities, faq_items):
                 assert entity["name"] == question
                 assert entity["acceptedAnswer"]["text"] == answer
             howto = next(node for node in graph if node.get("@type") == "HowTo")

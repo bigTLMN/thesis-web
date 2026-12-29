@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 const PAGE_SIZE = 10;
+const INDEX_UNAVAILABLE = "論文索引資料庫尚未就緒，請稍後再試。你仍可先查看全臺校系論文統計。";
 
 function safeUrl(url) {
   const value = String(url || "").trim();
@@ -19,25 +20,44 @@ export default function NdltdSearchPanel() {
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
   const [offset, setOffset] = useState(0);
+  const [indexReady, setIndexReady] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/ndltd/schools?include_departments=false")
+    fetch("/api/ndltd/status")
       .then(async (res) => {
-        if (!res.ok) return null;
+        if (!res.ok) return { ready: false };
         return res.json();
+      })
+      .then((data) => {
+        if (cancelled) return null;
+        const ready = Boolean(data?.ready);
+        setIndexReady(ready);
+        if (!ready) {
+          setError(INDEX_UNAVAILABLE);
+          return null;
+        }
+        return fetch("/api/ndltd/schools?include_departments=false").then(async (res) => {
+          if (!res.ok) return null;
+          return res.json();
+        });
       })
       .then((data) => {
         if (!cancelled && data?.schools) setSchools(data.schools);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) {
+          setIndexReady(false);
+          setError(INDEX_UNAVAILABLE);
+        }
+      });
     return () => {
       cancelled = true;
     };
   }, []);
 
   useEffect(() => {
-    if (!school) {
+    if (!school || indexReady !== true) {
       setDepartments([]);
       setDepartment("");
       return undefined;
@@ -57,14 +77,19 @@ export default function NdltdSearchPanel() {
     return () => {
       cancelled = true;
     };
-  }, [school]);
+  }, [school, indexReady]);
 
   const canSearch = useMemo(
     () => Boolean(advisor.trim() || keyword.trim() || school || department),
     [advisor, keyword, school, department],
   );
+  const searchDisabled = busy || indexReady !== true;
 
   async function runSearch(nextOffset = 0) {
+    if (indexReady !== true) {
+      setError(INDEX_UNAVAILABLE);
+      return;
+    }
     if (!canSearch) {
       setError("請至少輸入指導教授、關鍵字，或選擇學校／系所。");
       return;
@@ -129,6 +154,7 @@ export default function NdltdSearchPanel() {
             onChange={(ev) => setAdvisor(ev.target.value)}
             placeholder="請輸入完整姓名"
             autoComplete="off"
+            disabled={indexReady === false}
           />
         </label>
         <label>
@@ -140,6 +166,7 @@ export default function NdltdSearchPanel() {
             onChange={(ev) => setKeyword(ev.target.value)}
             placeholder="論文題目或研究主題"
             autoComplete="off"
+            disabled={indexReady === false}
           />
         </label>
         <label>
@@ -150,6 +177,7 @@ export default function NdltdSearchPanel() {
               setSchool(ev.target.value);
               setDepartment("");
             }}
+            disabled={indexReady !== true}
           >
             <option value="">全部學校</option>
             {schools.map((item) => (
@@ -161,7 +189,11 @@ export default function NdltdSearchPanel() {
         </label>
         <label>
           系所
-          <select value={department} onChange={(ev) => setDepartment(ev.target.value)} disabled={!school}>
+          <select
+            value={department}
+            onChange={(ev) => setDepartment(ev.target.value)}
+            disabled={!school || indexReady !== true}
+          >
             <option value="">全部系所</option>
             {departments.map((item) => (
               <option key={item.department} value={item.department}>
@@ -170,7 +202,7 @@ export default function NdltdSearchPanel() {
             ))}
           </select>
         </label>
-        <button className="btn btn-primary" type="submit" disabled={busy}>
+        <button className="btn btn-primary" type="submit" disabled={searchDisabled}>
           {busy ? "查詢中…" : "查詢"}
         </button>
       </form>

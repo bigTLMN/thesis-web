@@ -3,6 +3,7 @@ from __future__ import annotations
 import io
 import os
 import sys
+import time
 import zipfile
 from pathlib import Path
 
@@ -48,7 +49,16 @@ def _clear_tree_nofollow(root: Path) -> None:
         for name in filenames:
             child = current / name
             if child.is_symlink() or child.is_file():
-                child.unlink()
+                for attempt in range(8):
+                    try:
+                        child.unlink()
+                        break
+                    except FileNotFoundError:
+                        break
+                    except PermissionError:
+                        if attempt == 7:
+                            raise
+                        time.sleep(0.05)
         for name in dirnames:
             child = current / name
             if child.is_symlink():

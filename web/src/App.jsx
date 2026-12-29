@@ -88,6 +88,25 @@ const HEALTH_CATEGORY_MAP = {
 const RING_RADIUS = 34;
 const RING_CIRC = 2 * Math.PI * RING_RADIUS;
 const PENDING_ORDER_STORAGE_KEY = "thesis_monetization_pending_order_id";
+const LAST_JOB_STORAGE_KEY = "thesis_last_job_id";
+const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+
+function readLastJobId() {
+  try {
+    return sessionStorage.getItem(LAST_JOB_STORAGE_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+function writeLastJobId(jobId) {
+  try {
+    if (jobId) sessionStorage.setItem(LAST_JOB_STORAGE_KEY, jobId);
+    else sessionStorage.removeItem(LAST_JOB_STORAGE_KEY);
+  } catch {
+    /* ignore private mode or quota errors */
+  }
+}
 
 function readStoredOrderId() {
   try {
@@ -242,6 +261,7 @@ export default function App() {
   const completedTrackedRef = useRef(new Set());
   const jobIdRef = useRef(null);
   const searchInputRef = useRef(null);
+  const actionLockRef = useRef(false);
 
   useEffect(() => {
     api("/api/session")
@@ -262,6 +282,14 @@ export default function App() {
           await applySchoolQuery(profileList || []);
         } catch {
           /* school preset is best-effort; keep the default profile */
+        }
+        const lastJobId = readLastJobId();
+        if (lastJobId && currentPage() === "home") {
+          try {
+            await openJob(lastJobId);
+          } catch {
+            writeLastJobId("");
+          }
         }
       })
       .catch((e) => setError(e.message))
@@ -545,6 +573,7 @@ export default function App() {
   function commitJob(next) {
     jobIdRef.current = next?.id ?? null;
     setJob(next);
+    writeLastJobId(next?.id || "");
   }
 
   async function loadParagraphs(jobId) {
@@ -596,11 +625,16 @@ export default function App() {
 
   async function uploadFile(file) {
     if (!file) return;
-    if (boot) return;
+    if (boot || actionLockRef.current) return;
     if (!isDocx(file)) {
       setError("請上傳 Word .docx 檔案");
       return;
     }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setError("檔案超過 25MB 上限");
+      return;
+    }
+    actionLockRef.current = true;
     setError("");
     setAiResult(null);
     setCollected([]);
@@ -615,12 +649,14 @@ export default function App() {
     } catch (err) {
       setError(err.message);
     } finally {
+      actionLockRef.current = false;
       setBusy("");
     }
   }
 
   async function startDemo() {
-    if (busy || boot) return;
+    if (busy || boot || actionLockRef.current) return;
+    actionLockRef.current = true;
     setError("");
     setAiResult(null);
     setCollected([]);
@@ -635,6 +671,7 @@ export default function App() {
     } catch (err) {
       setError(err.message);
     } finally {
+      actionLockRef.current = false;
       setBusy("");
     }
   }
@@ -1373,6 +1410,9 @@ export default function App() {
 
   return (
     <div className="app-shell">
+      <a className="skip-link" href="#main-content">
+        跳至主要內容
+      </a>
       <input
         ref={fileInputRef}
         type="file"
@@ -1417,6 +1457,7 @@ export default function App() {
         </div>
       </header>
 
+      <div id="main-content" tabIndex={-1}>
       {!job && page === "guide" ? (
         <section className="landing">
           <div className="landing-inner landing-inner-wide">
@@ -2089,6 +2130,7 @@ export default function App() {
           <a href="/terms">服務條款</a>
         </footer>
       ) : null}
+      </div>
     </div>
   );
 }

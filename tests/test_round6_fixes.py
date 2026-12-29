@@ -57,7 +57,7 @@ def test_concurrent_uploads_over_limit_return_503(app, monkeypatch):
     reset_limits()
     monkeypatch.setenv("THESIS_UPLOAD_MAX_CONCURRENT", "2")
     started = 0
-    release = asyncio.Event()
+    release_holder: dict[str, asyncio.Event] = {}
 
     def make_hanging_receive():
         sent_first = False
@@ -68,12 +68,14 @@ def test_concurrent_uploads_over_limit_return_503(app, monkeypatch):
                 sent_first = True
                 started += 1
                 return {"type": "http.request", "body": b"partial-upload-bytes", "more_body": True}
-            await release.wait()
+            await release_holder["event"].wait()
             return {"type": "http.request", "body": b"", "more_body": False}
 
         return hanging_receive
 
     async def run():
+        release_holder["event"] = asyncio.Event()
+        release = release_holder["event"]
         headers = [(b"content-type", b"multipart/form-data; boundary=----abc")]
         tasks = [
             asyncio.create_task(

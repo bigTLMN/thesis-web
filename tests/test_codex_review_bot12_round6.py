@@ -170,7 +170,7 @@ def test_oral_concurrent_over_limit_rejected(app, monkeypatch):
     reset_limits()
     monkeypatch.setenv("THESIS_UPLOAD_MAX_CONCURRENT", "1")
     started = 0
-    release = asyncio.Event()
+    release_holder: dict[str, asyncio.Event] = {}
 
     def make_hanging_receive():
         sent_first = False
@@ -181,7 +181,7 @@ def test_oral_concurrent_over_limit_rejected(app, monkeypatch):
                 sent_first = True
                 started += 1
                 return {"type": "http.request", "body": b'{"text":"hang', "more_body": True}
-            await release.wait()
+            await release_holder["event"].wait()
             return {"type": "http.request", "body": b'ing"}', "more_body": False}
 
         return hanging_receive
@@ -214,6 +214,8 @@ def test_oral_concurrent_over_limit_rejected(app, monkeypatch):
         return start["status"]
 
     async def run():
+        release_holder["event"] = asyncio.Event()
+        release = release_holder["event"]
         first = asyncio.create_task(_post_oral(make_hanging_receive(), declared_total=16))
         for _ in range(50):
             if started >= 1:

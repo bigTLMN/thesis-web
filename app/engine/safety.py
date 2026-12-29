@@ -33,6 +33,7 @@ MACRO_CONTENT_MARKERS = (
     "vbadata",
     "macrosheet",
 )
+UNREADABLE_DOCX_DETAIL = "這個檔案不是可讀的 Word .docx，請重新匯出後再上傳。"
 
 
 def _norm_name(name: str) -> str:
@@ -50,7 +51,7 @@ def _check_content_types(data: bytes) -> None:
     try:
         root = parse_xml(data)
     except Exception as exc:
-        raise DocxSafetyError("無法解析 [Content_Types].xml") from exc
+        raise DocxSafetyError(UNREADABLE_DOCX_DETAIL) from exc
     main_type = None
     for el in root:
         content_type = (el.get("ContentType") or "").strip()
@@ -63,7 +64,7 @@ def _check_content_types(data: bytes) -> None:
         if _macro_part_name(el.get("PartName") or ""):
             raise DocxSafetyError("拒絕含巨集或 vbaProject 的檔案")
     if main_type != DOCX_MAIN_CONTENT_TYPE:
-        raise DocxSafetyError("不是合法 docx（主文件類型不符）")
+        raise DocxSafetyError(UNREADABLE_DOCX_DETAIL)
 
 
 def validate_filename(filename: str | None) -> str:
@@ -85,7 +86,7 @@ def validate_upload(data: bytes, filename: str | None) -> str:
     if len(data) > MAX_UPLOAD_BYTES:
         raise DocxSafetyError("檔案超過 25MB 上限")
     if len(data) < 4 or data[:2] != b"PK":
-        raise DocxSafetyError("不是合法的 ZIP/DOCX")
+        raise DocxSafetyError(UNREADABLE_DOCX_DETAIL)
     inspect_zip_bytes(data)
     return display_name
 
@@ -94,7 +95,7 @@ def inspect_zip_bytes(data: bytes) -> zipfile.ZipFile:
     try:
         zf = zipfile.ZipFile(io.BytesIO(data))
     except zipfile.BadZipFile as exc:
-        raise DocxSafetyError("無法解讀為 ZIP") from exc
+        raise DocxSafetyError(UNREADABLE_DOCX_DETAIL) from exc
     inspect_zip(zf)
     return zf
 
@@ -123,7 +124,7 @@ def inspect_zip(zf: zipfile.ZipFile) -> None:
         raise DocxSafetyError("壓縮比異常，疑似 zip bomb")
     required = {"[Content_Types].xml", "word/document.xml"}
     if not required.issubset(set(names)):
-        raise DocxSafetyError("不是合法 docx（缺少必要部件）")
+        raise DocxSafetyError(UNREADABLE_DOCX_DETAIL)
     ctypes = zf.read("[Content_Types].xml")
     # Parse required XML with locked-down parser (XXE / DTD / network disabled).
     _check_content_types(ctypes)

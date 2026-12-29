@@ -52,6 +52,14 @@ def resolve_trends_cache() -> Path:
     return default_data_dir() / "trends_cache.json"
 
 
+def ndltd_index_ready() -> bool:
+    db_path = resolve_db_path()
+    try:
+        return db_path.exists() and db_path.is_file()
+    except OSError:
+        return False
+
+
 def _sqlite_ro_uri(path: Path) -> str:
     resolved = path.resolve()
     return f"file:{quote(str(resolved), safe='/')}?mode=ro"
@@ -348,6 +356,14 @@ def _trends_sync(sort: str, limit: int) -> dict:
 
 def create_query_router() -> APIRouter:
     router = APIRouter(prefix="/api/ndltd", tags=["ndltd"])
+
+    @router.get("/status")
+    async def status():
+        ready = ndltd_index_ready()
+        return {
+            "ready": ready,
+            "detail": None if ready else DB_MISSING_DETAIL,
+        }
 
     @router.get("/search")
     async def search(

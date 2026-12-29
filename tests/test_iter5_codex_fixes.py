@@ -132,7 +132,7 @@ def test_demo_job_respects_upload_guards(app, client, monkeypatch):
     reset_limits()
     monkeypatch.setenv("THESIS_UPLOAD_MAX_CONCURRENT", "1")
     started = {"n": 0}
-    release = asyncio.Event()
+    release_holder: dict[str, asyncio.Event] = {}
 
     def make_hanging_receive():
         sent_first = False
@@ -143,12 +143,14 @@ def test_demo_job_respects_upload_guards(app, client, monkeypatch):
                 sent_first = True
                 started["n"] += 1
                 return {"type": "http.request", "body": b"{", "more_body": True}
-            await release.wait()
+            await release_holder["event"].wait()
             return {"type": "http.request", "body": b"}", "more_body": False}
 
         return hanging_receive
 
     async def concurrency_run():
+        release_holder["event"] = asyncio.Event()
+        release = release_holder["event"]
         headers = [(b"content-type", b"application/json")]
         first = asyncio.create_task(
             _asgi_post_demo(app, headers, make_hanging_receive(), declared_total=2)
