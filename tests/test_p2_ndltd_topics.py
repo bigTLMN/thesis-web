@@ -429,7 +429,8 @@ def test_schools_overview_cards_and_top20_toggle(client, repo_seo_pages):
     assert len(school_items) == 143
     assert 'id="school-filter"' in html
     assert "顯示全部（共 143 所）" in html
-    assert "收合回 Top 20" in html or "topic-toggle-all" in html or "school-toggle-all" in html
+    assert "只顯示論文數前 20 所" in html
+    assert "收合回 Top 20" not in html
     assert "@media (max-width: 640px)" in html
     assert ".overview-cards-table" in html
 

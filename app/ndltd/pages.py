@@ -1403,7 +1403,7 @@ _TOPICS_JS = """
       else status.textContent='顯示前 '+Math.min(20,total)+' / 共 '+total+' 個熱門主題';
     }
     if(toggle){
-      toggle.textContent=(expanded && !filtering)?'收合回 Top 20':('顯示全部（共 '+total+' 個主題）');
+      toggle.textContent=(expanded && !filtering)?'只顯示前 20 個主題':('顯示全部（共 '+total+' 個主題）');
       toggle.hidden=filtering;
     }
     pills.forEach(function(btn){btn.classList.toggle('is-active', btn.getAttribute('data-trend')===trend);});
@@ -1433,6 +1433,8 @@ _SCHOOLS_JS = """
   var cnt=document.getElementById('filter-count');
   var expanded=false;
   function norm(s){return (s||'').toLowerCase().replace(/台/g,'臺').replace(/\\s+/g,'');}
+  var ALIAS={'臺大':'國立臺灣大學','台大':'國立臺灣大學','清大':'國立清華大學','成大':'國立成功大學','政大':'國立政治大學','交大':'國立陽明交通大學','陽明交大':'國立陽明交通大學','師大':'國立臺灣師範大學','臺科大':'國立臺灣科技大學','台科大':'國立臺灣科技大學','北科大':'國立臺北科技大學'};
+  function queryOf(v){return ALIAS[v]||v;}
   function countOf(li){
     var text=((li.querySelector('.c')||{}).textContent)||'';
     var n=parseInt(text.replace(/[^\\d]/g,''),10);
@@ -1455,19 +1457,21 @@ _SCHOOLS_JS = """
   }
   function apply(){
     var v=norm(q?q.value:'');
+    var qn=queryOf(v);
     var searching=!!v;
     var n=0;
     items.forEach(function(li){
-      var nameOk=!v || norm(li.getAttribute('data-name')).indexOf(v)!==-1;
+      var name=norm(li.getAttribute('data-name'));
+      var nameOk=!v || name.indexOf(v)!==-1 || name.indexOf(qn)!==-1;
       var visible=searching ? nameOk : (expanded || isTop(li));
       li.classList.toggle('is-collapsed', !visible);
       li.hidden=!visible;
       if(visible) n++;
     });
-    if(cnt) cnt.textContent=searching?('符合 '+n+' 所學校'):'';
+    if(cnt) cnt.textContent=searching?(n?('符合 '+n+' 所學校'):'找不到符合的學校，請改輸入完整校名，例如：國立臺灣大學'):'';
     if(toggle){
       toggle.hidden=searching;
-      toggle.textContent=(expanded && !searching)?'收合回 Top 20':('顯示全部（共 '+items.length+' 所）');
+      toggle.textContent=(expanded && !searching)?'只顯示論文數前 20 所':('顯示全部（共 '+items.length+' 所）');
     }
   }
   if(q) q.addEventListener('input', apply);
@@ -1529,9 +1533,62 @@ def _collapse_topics_quick_index(html: str, count: int) -> str:
     return _TOPICS_ALL_LIST_RE.sub(wrap, html, count=1)
 
 
+_OVERVIEW_SELF_TOPIC_LINK_RE = re.compile(
+    r'<a\b[^>]*href=["\'](?:https://thesis\.tmfdesk\.com)?/topics/?["\'][^>]*>(.*?)</a>',
+    re.I | re.S,
+)
+_RANK_THRESHOLD_RE = re.compile(
+    r"c112\s*(?:&gt;=|&gt;|>=|>)\s*20\s*且\s*total\s*(?:&gt;=|&gt;|>=|>)\s*50",
+    re.I,
+)
+_TREND_INTRO_RE = re.compile(
+    r'互動式趨勢分析請見<a\b[^>]*>研究趨勢分析頁</a>',
+    re.I,
+)
+_TREND_FOOTER_LINK_RE = re.compile(
+    r'(<a\b[^>]*href=["\'])([^"\']*)(["\'][^>]*>\s*研究趨勢分析\s*</a>)',
+    re.I,
+)
+
+
+def _unlink_rising_topics_without_pages(html: str) -> str:
+    tables = list(_TABLE_RE.finditer(html))
+    if not tables:
+        return html
+    rising = tables[0].group(0)
+
+    def replace(match: re.Match[str]) -> str:
+        name = _plain_text(match.group(1))
+        if not name:
+            return match.group(0)
+        return f"{html_lib.escape(name)}（尚無專頁）"
+
+    updated = _OVERVIEW_SELF_TOPIC_LINK_RE.sub(replace, rising)
+    return html[: tables[0].start()] + updated + html[tables[0].end() :]
+
+
+def _rewrite_readable_rank_thresholds(html: str) -> str:
+    html = html.replace(
+        "僅納入 c112 &gt;= 20 且 total &gt;= 50 的主題",
+        "僅納入 112 學年至少 20 篇、三學年合計至少 50 篇的主題",
+    )
+    html = html.replace(
+        "僅納入 c112 >= 20 且 total >= 50 的主題",
+        "僅納入 112 學年至少 20 篇、三學年合計至少 50 篇的主題",
+    )
+    return _RANK_THRESHOLD_RE.sub("112 學年至少 20 篇、三學年合計至少 50 篇", html)
+
+
+def _rewrite_trend_analysis_links(html: str, kind: str) -> str:
+    if kind == "topics":
+        html = _TREND_INTRO_RE.sub('互動式趨勢分析請<a href="#topic-filter-bar">跳至趨勢篩選</a>', html, count=1)
+    return _TREND_FOOTER_LINK_RE.sub(r"\1/topics/#topic-filter-bar\3", html)
+
+
 def _rewrite_topics_overview(html: str) -> str:
     html = _filter_deprecated_topic_rows(html)
     html = _apply_display_casing_topics_index(html)
+    html = _unlink_rising_topics_without_pages(html)
     count = _count_main_topic_rows(html)
     html = _update_topics_index_counts(html, count)
     html = _enhance_topics_tables(html)
@@ -1559,11 +1616,11 @@ def _rewrite_schools_overview(html: str) -> str:
             "顯示全部（共 143 所）</button></p>"
         )
         html = html.replace("</ul></section>", "</ul>" + button + "</section>", 1)
-        # 收合回 Top 20 由前端切換文字；靜態 HTML 仍保留全部 143 所連結。
-        if "收合回 Top 20" not in html:
+        # 只顯示論文數前 20 所由前端切換文字；靜態 HTML 仍保留全部 143 所連結。
+        if "只顯示論文數前 20 所" not in html:
             html = html.replace(
                 "顯示全部（共 143 所）</button>",
-                "顯示全部（共 143 所）</button><!-- 收合回 Top 20 -->",
+                "顯示全部（共 143 所）</button><!-- 只顯示論文數前 20 所 -->",
                 1,
             )
     html = _SCHOOL_FILTER_SCRIPT_RE.sub(lambda _match: _SCHOOLS_JS, html, count=1)
@@ -1621,6 +1678,7 @@ def rewrite_html(html: str, kind: str, school_id: str | None = None) -> str:
     if kind == "topics":
         html = _filter_deprecated_topic_rows(html)
     html = _rewrite_deprecated_topic_hrefs(html)
+    html = _rewrite_readable_rank_thresholds(html)
     html = _rewrite_share_image_urls(html)
     html = _ensure_share_head_tags(html)
     if kind == "topic":
@@ -1629,6 +1687,7 @@ def rewrite_html(html: str, kind: str, school_id: str | None = None) -> str:
         html = _rewrite_topics_overview(html)
     elif kind == "overview":
         html = _rewrite_schools_overview(html)
+    html = _rewrite_trend_analysis_links(html, kind)
     if kind in {"topic", "school", "department"}:
         html = _rewrite_honest_theses_headings(html)
     if "免費" not in html or "格式健檢" not in html:

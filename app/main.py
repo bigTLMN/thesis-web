@@ -469,10 +469,49 @@ def _replace_spa_route_meta(html: str, route: str) -> str:
     return html
 
 
+def _frontend_ready() -> bool:
+    return (WEB_DIST / "index.html").is_file()
+
+
+_HTML_FRONTEND_UNAVAILABLE = """<!doctype html>
+<html lang="zh-Hant-TW">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>服務暫時無法使用｜論文格式健檢</title>
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="/favicon.ico" />
+    <meta name="theme-color" content="#122a4a" />
+    <style>
+      body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;color:#1f2933;background:#f6f8fa;line-height:1.65}
+      main{max-width:40rem;margin:0 auto;padding:32px 16px}
+      a{color:#0b5cad}
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>服務暫時無法使用</h1>
+      <p>前端尚未建置，論文格式健檢頁面暫時無法使用。請稍後再試。</p>
+      <p><a href="/schools/">全臺學校論文統計</a>｜<a href="/topics/">熱門研究主題</a>｜<a href="/about">關於本站</a></p>
+    </main>
+  </body>
+</html>
+"""
+
+
+def _frontend_unavailable_response() -> HTMLResponse:
+    return HTMLResponse(
+        _HTML_FRONTEND_UNAVAILABLE,
+        status_code=503,
+        media_type="text/html; charset=utf-8",
+        headers={"Cache-Control": "no-store"},
+    )
+
+
 def _spa_index_response(request: Request, route: str | None = None) -> Response:
     index = WEB_DIST / "index.html"
-    if not index.exists():
-        return JSONResponse({"detail": "前端尚未建置"}, status_code=503)
+    if not index.is_file():
+        return _frontend_unavailable_response()
     html = index.read_text(encoding="utf-8")
     if route is not None:
         html = _replace_spa_route_meta(html, route)
@@ -732,8 +771,13 @@ async def thesis_http_exception_handler(request: Request, exc: StarletteHTTPExce
 
 
 @app.get("/healthz")
-def healthz() -> dict[str, str]:
-    return {"status": "ok"}
+def healthz() -> Response:
+    if not _frontend_ready():
+        return JSONResponse(
+            {"status": "unavailable", "detail": "前端尚未建置", "frontend": "missing"},
+            status_code=503,
+        )
+    return JSONResponse({"status": "ok"})
 
 
 @app.api_route("/robots.txt", methods=["GET", "HEAD"])
@@ -1715,44 +1759,39 @@ register_page_routes(app)
 app.include_router(create_query_router())
 
 
-if WEB_DIST.exists():
+if (WEB_DIST / "assets").is_dir():
     app.mount("/assets", StaticFiles(directory=WEB_DIST / "assets"), name="assets")
 
-    @app.api_route("/", methods=["GET", "HEAD"])
-    def spa_index(request: Request):
-        return _spa_index_response(request)
 
-    @app.api_route("/{full_path:path}", methods=["GET", "HEAD"])
-    def spa(request: Request, full_path: str):
-        if full_path.startswith("api/") or full_path == "api" or full_path == "healthz":
-            raise HTTPException(status_code=404, detail="找不到")
-        if full_path.startswith("assets/"):
-            raise HTTPException(status_code=404, detail="找不到")
-        spa_pages = {"guide", "pricing", "oral"}
-        route = full_path.rstrip("/")
-        if route in spa_pages:
-            return _spa_index_response(request, route)
-        candidate = (WEB_DIST / full_path).resolve()
-        web_root = WEB_DIST.resolve()
-        if (
-            full_path
-            and candidate.exists()
-            and candidate.is_file()
-            and (web_root in candidate.parents or candidate == web_root)
-        ):
-            return FileResponse(candidate)
-        raise HTTPException(status_code=404, detail="找不到頁面")
-else:
+@app.api_route("/", methods=["GET", "HEAD"])
+def spa_index(request: Request):
+    return _spa_index_response(request)
 
-    @app.api_route("/", methods=["GET", "HEAD"])
-    def no_frontend():
-        return JSONResponse({"detail": "前端尚未建置", "healthz": "/healthz"})
 
-    @app.api_route("/{full_path:path}", methods=["GET", "HEAD"])
-    def missing_frontend(full_path: str):
-        if full_path.startswith("api/") or full_path == "api":
-            raise HTTPException(status_code=404, detail="找不到")
-        raise HTTPException(status_code=404, detail="找不到頁面")
+@app.api_route("/{full_path:path}", methods=["GET", "HEAD"])
+def spa(request: Request, full_path: str):
+    if full_path.startswith("api/") or full_path == "api" or full_path == "healthz":
+        raise HTTPException(status_code=404, detail="找不到")
+    if full_path.startswith("assets/"):
+        raise HTTPException(status_code=404, detail="找不到")
+    spa_pages = {"guide", "pricing", "oral"}
+    route = full_path.rstrip("/")
+    if route in spa_pages:
+        return _spa_index_response(request, route)
+    if not _frontend_ready():
+        if full_path:
+            raise HTTPException(status_code=404, detail="找不到頁面")
+        return _frontend_unavailable_response()
+    candidate = (WEB_DIST / full_path).resolve()
+    web_root = WEB_DIST.resolve()
+    if (
+        full_path
+        and candidate.exists()
+        and candidate.is_file()
+        and (web_root in candidate.parents or candidate == web_root)
+    ):
+        return FileResponse(candidate)
+    raise HTTPException(status_code=404, detail="找不到頁面")
 
 
 app.add_middleware(UploadGuardMiddleware)
