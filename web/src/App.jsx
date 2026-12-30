@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { api, download, paymentRequiredMessage } from "./api.js";
 import { computeInlineDiff } from "./diff.js";
 import {
@@ -261,6 +262,7 @@ export default function App() {
   const [payBusy, setPayBusy] = useState(false);
   const [unlockEpoch, setUnlockEpoch] = useState(0);
   const fileInputRef = useRef(null);
+  const errorBannerRef = useRef(null);
   const completedTrackedRef = useRef(new Set());
   const jobIdRef = useRef(null);
   const jobOpenSeqRef = useRef(0);
@@ -682,15 +684,21 @@ export default function App() {
     }
   }
 
+  function showUploadError(message) {
+    flushSync(() => setError(message));
+    errorBannerRef.current?.focus({ preventScroll: true });
+    errorBannerRef.current?.scrollIntoView({ block: "center" });
+  }
+
   async function uploadFile(file) {
     if (!file) return;
     if (boot || actionLockRef.current) return;
     if (!isDocx(file)) {
-      setError("請上傳 Word .docx 檔案");
+      showUploadError("請上傳 Word .docx 檔案");
       return;
     }
     if (file.size > MAX_UPLOAD_BYTES) {
-      setError("檔案超過 25MB 上限");
+      showUploadError("檔案超過 25MB 上限");
       return;
     }
     actionLockRef.current = true;
@@ -1304,6 +1312,11 @@ export default function App() {
   const headerStatus = busy
     || (job ? `${STATUS_LABEL[job.status] || job.status} · ${job.orig_name}` : "公開使用 · 上傳後即可健檢");
   const visibleError = error || pollError;
+  const errorBanner = visibleError ? (
+    <div ref={errorBannerRef} role="alert" tabIndex={-1} className="banner banner-error">
+      {visibleError}
+    </div>
+  ) : null;
   const statusTone = visibleError ? "is-error" : busy || (job && ["queued", "inspecting", "fixing"].includes(job.status)) ? "is-busy" : job ? "is-ready" : "";
 
   function renderProfileEditor() {
@@ -1611,7 +1624,7 @@ export default function App() {
             ) : (
               <p className="hero-lead">{paymentsMessage || "目前尚未開放付款"}。你仍可免費健檢與試玩範例論文。</p>
             )}
-            {visibleError ? <div className="banner banner-error">{visibleError}</div> : null}
+            {errorBanner}
             <LandingSections onSelectPlan={startCheckout} busy={busy || payBusy} showIntro={false} paymentsEnabled={paymentsEnabled} />
             <OrdersPanel orders={orders} job={job} payBusy={payBusy} onBindOrder={bindUnfulfilledOrder} />
             <PricingInquiryForm />
@@ -1635,7 +1648,7 @@ export default function App() {
           <div className="landing-inner landing-inner-wide">
             <h1 className="hero-title">口試練習</h1>
             <p className="hero-lead">可貼上摘要或上傳文字檔，產生口試練習題。這不會改動你的論文檔案。</p>
-            {visibleError ? <div className="banner banner-error">{visibleError}</div> : null}
+            {errorBanner}
             <OralPanel unlockEpoch={unlockEpoch} onNeedUnlock={requestUnlock} paymentsEnabled={paymentsEnabled} />
           </div>
         </section>
@@ -1649,7 +1662,7 @@ export default function App() {
             <p className="hero-lead">上傳 Word 論文後，系統會依所選的參考格式規則健檢，用白話告訴你哪裡要改、以及在 Word 裡怎麼調。這是參考規則，不是系所正式規定。</p>
 
             {busy ? <div className="banner banner-busy"><span className="spinner" />{busy}</div> : null}
-            {visibleError ? <div className="banner banner-error">{visibleError}</div> : null}
+            {errorBanner}
             {aiNotice ? <div className="banner banner-notice">{aiNotice}</div> : null}
 
             <div className="upload-card" id="upload">
@@ -1830,7 +1843,7 @@ export default function App() {
               <button className="btn btn-danger" type="button" disabled={!job} onClick={removeJob}>刪除檔案</button>
             </div>
             {busy ? <div className="banner banner-busy"><span className="spinner" />{busy}</div> : null}
-            {visibleError ? <div className="banner banner-error">{visibleError}</div> : null}
+            {errorBanner}
             {aiNotice ? <div className="banner banner-notice">{aiNotice}</div> : null}
 
             <UnlockPanel

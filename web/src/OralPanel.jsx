@@ -47,17 +47,19 @@ export default function OralPanel({ unlockEpoch = 0, onNeedUnlock, paymentsEnabl
 
   async function onSubmit(ev) {
     ev.preventDefault();
-    const trimmed = text.trim();
-    if (trimmed) {
-      await generate({ text: trimmed });
-      return;
-    }
+    setResult(null);
+    lastPayloadRef.current = null;
     if (file) {
       if (!isOralFile(file)) {
         setError("口試模擬只接受 .docx 或 .txt");
         return;
       }
       await generate({ file });
+      return;
+    }
+    const trimmed = text.trim();
+    if (trimmed) {
+      await generate({ text: trimmed });
       return;
     }
     setError("請貼上論文摘要或章節文字，或上傳 .docx／.txt");
@@ -78,6 +80,7 @@ export default function OralPanel({ unlockEpoch = 0, onNeedUnlock, paymentsEnabl
           id="oral-text"
           rows={6}
           value={text}
+          disabled={busy || !!file}
           maxLength={200000}
           placeholder="貼上摘要、研究方法或主要發現…"
           onChange={(e) => setText(e.target.value)}
@@ -85,17 +88,29 @@ export default function OralPanel({ unlockEpoch = 0, onNeedUnlock, paymentsEnabl
         <div className="oral-file-row">
           <input
             ref={fileRef}
+            disabled={busy}
             type="file"
             accept=".docx,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
             onChange={(e) => setFile(e.target.files?.[0] || null)}
           />
-          <span className="muted">{file ? file.name : "尚未選擇檔案"}</span>
+          <span className="muted" role="status">
+            {file ? `將只送出檔案「${file.name}」` : text.trim() ? "將送出貼上的文字" : "尚未選擇檔案"}
+          </span>
+          {file && (
+            <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => {
+              fileRef.current.value = "";
+              setFile(null);
+              setError("");
+            }}>
+              移除檔案
+            </button>
+          )}
         </div>
         <button className="btn btn-primary" type="submit" disabled={busy}>
           {busy ? "產生題目中…" : "產生口試題目"}
         </button>
       </form>
-      {error ? <div className="banner banner-error">{error}</div> : null}
+      {error ? <div role="alert" className="banner banner-error">{error}</div> : null}
       {result ? (
         <div className="oral-result">
           <p className="oral-result-meta">
