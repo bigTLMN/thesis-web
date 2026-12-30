@@ -87,8 +87,17 @@ def test_poll_errors_are_tracked_separately_and_cleared_on_recovery():
     assert "banner-error" in src
     assert "pollError" in src
     assert "{error ?" not in src or "pollError" in src
-    error_banners = src.count("banner-error")
-    assert error_banners >= 4
+    # 錯誤列已抽成共用 errorBanner；仍須把 pollError 顯示在原本的四個畫面。
+    assert "error || pollError" in src or "pollError || error" in src
+    shared_banner_sites = src.count("{errorBanner}")
+    inline_error_banners = src.count("banner-error")
+    assert shared_banner_sites >= 4 or inline_error_banners >= 4
+    if shared_banner_sites:
+        banner_at = src.index("const errorBanner =")
+        banner_def = src[banner_at : banner_at + 280]
+        assert "visibleError" in banner_def
+        assert "banner-error" in banner_def
+        assert "{visibleError}" in banner_def
     assert src.count("pollError") >= 2
 
 
