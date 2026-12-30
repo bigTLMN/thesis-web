@@ -160,7 +160,10 @@ function isReferencePreset(profile) {
 function profileOptionLabel(profile) {
   if (!profile) return "";
   if (!profile.builtin) return profile.name;
-  return isReferencePreset(profile) ? `${profile.name}（參考預設）` : `${profile.name}（內建）`;
+  if (isReferencePreset(profile)) {
+    return String(profile.name || "").includes("參考預設") ? profile.name : `${profile.name}（參考預設）`;
+  }
+  return `${profile.name}（內建）`;
 }
 
 function friendlyAiError(err) {
@@ -270,6 +273,7 @@ export default function App() {
   const searchInputRef = useRef(null);
   const actionLockRef = useRef(false);
   const inspectLockRef = useRef(null);
+  const profileDraftRef = useRef({ jobId: null, profileId: null });
 
   useEffect(() => {
     api("/api/session")
@@ -630,6 +634,11 @@ export default function App() {
     writeLastJobId(next?.id || "");
   }
 
+  function closeProfileDraft() {
+    profileDraftRef.current = { jobId: null, profileId: null };
+    setEditRules(null);
+  }
+
   function replaceParagraphs(jobId, next) {
     setParagraphsJobId(jobId || null);
     setParagraphs(next || []);
@@ -655,6 +664,7 @@ export default function App() {
     beginJobSelection();
     setPollError("");
     commitJob(created);
+    closeProfileDraft();
     replaceParagraphs(null, []);
     setSelected({});
     setActivePara(null);
@@ -1009,6 +1019,7 @@ export default function App() {
     }
     if (jobIdRef.current !== deletedId) return;
     commitJob(null);
+    closeProfileDraft();
     replaceParagraphs(null, []);
     setCollected([]);
     setQueueOpen(false);
@@ -1034,10 +1045,15 @@ export default function App() {
       if (seq !== jobOpenSeqRef.current) return;
       if (deletedJobIdsRef.current.has(id)) return;
       setError("");
+      const previousJobId = jobIdRef.current;
       commitJob(next);
       setBusy("");
       replaceParagraphs(null, []);
       setMobilePane("inspect");
+      if (previousJobId !== next.id) {
+        closeProfileDraft();
+        setActivePara(null);
+      }
       if (next.profile_id) {
         markUserProfileChoice();
         setProfileId(next.profile_id);
@@ -1109,7 +1125,7 @@ export default function App() {
     if (nextId !== profileId) {
       trackEvent("preset_selected", { preset: presetForTracking(nextId, profiles) });
     }
-    setEditRules(null);
+    closeProfileDraft();
     if (job) {
       if (busy || ["queued", "inspecting", "fixing"].includes(job.status)) return;
       if (nextId === job.profile_id) {
@@ -1125,25 +1141,36 @@ export default function App() {
   function startEditProfile() {
     if (!currentProfile || boot) return;
     markUserProfileChoice();
+    profileDraftRef.current = { jobId: job?.id ?? null, profileId: currentProfile.id };
     setEditRules(JSON.parse(JSON.stringify(currentProfile.rules)));
     setProfileName(currentProfile.builtin ? `${currentProfile.name}（自訂）` : currentProfile.name);
   }
 
   async function saveProfile() {
     if (busy || (job && ["queued", "inspecting", "fixing"].includes(job.status))) return;
+    if (!editRules) return;
+    const draftJobId = profileDraftRef.current.jobId;
+    const draftProfileId = profileDraftRef.current.profileId;
+    const currentJobId = job?.id ?? null;
+    if (currentJobId !== draftJobId) return;
+    if (!draftProfileId || profileId !== draftProfileId) return;
+    const draftProfile = profiles.find((item) => item.id === draftProfileId);
+    if (!draftProfile) return;
     markUserProfileChoice();
     const targetJob = job;
     const targetJobId = targetJob?.id ?? null;
     setBusy("儲存規則…");
     setError("");
     try {
-      let nextProfileId = profileId;
-      if (currentProfile && !currentProfile.builtin) {
-        await api(`/api/profiles/${currentProfile.id}`, {
+      if ((jobIdRef.current ?? null) !== draftJobId) return;
+      if (profileDraftRef.current.jobId !== draftJobId || profileDraftRef.current.profileId !== draftProfileId) return;
+      let nextProfileId = draftProfileId;
+      if (!draftProfile.builtin) {
+        await api(`/api/profiles/${draftProfileId}`, {
           method: "PUT",
           body: JSON.stringify({ name: profileName, base_id: "tw-thesis-default", rules: editRules }),
         });
-        nextProfileId = currentProfile.id;
+        nextProfileId = draftProfileId;
       } else {
         const created = await api("/api/profiles", {
           method: "POST",
@@ -1152,6 +1179,7 @@ export default function App() {
         nextProfileId = created.id;
       }
       if (jobIdRef.current !== targetJobId) return;
+      profileDraftRef.current = { jobId: null, profileId: null };
       setEditRules(null);
       await refreshProfiles();
       if (targetJobId) {
@@ -1323,37 +1351,37 @@ export default function App() {
     if (!editRules) return null;
     return (
       <div className="profile-form">
-        <label className="field-label">名稱</label>
-        <input value={profileName} onChange={(e) => { markUserProfileChoice(); setProfileName(e.target.value); }} />
+        <label className="field-label" htmlFor="profile-edit-name">名稱</label>
+        <input id="profile-edit-name" value={profileName} onChange={(e) => { markUserProfileChoice(); setProfileName(e.target.value); }} />
         <div className="row">
           <div>
-            <label className="field-label">上邊界 mm</label>
-            <input type="number" value={editRules.page.margin_top_mm} onChange={(e) => { markUserProfileChoice(); setEditRules({ ...editRules, page: { ...editRules.page, margin_top_mm: Number(e.target.value) } }); }} />
+            <label className="field-label" htmlFor="profile-edit-margin-top">上邊界 mm</label>
+            <input id="profile-edit-margin-top" type="number" value={editRules.page.margin_top_mm} onChange={(e) => { markUserProfileChoice(); setEditRules({ ...editRules, page: { ...editRules.page, margin_top_mm: Number(e.target.value) } }); }} />
           </div>
           <div>
-            <label className="field-label">下邊界 mm</label>
-            <input type="number" value={editRules.page.margin_bottom_mm} onChange={(e) => { markUserProfileChoice(); setEditRules({ ...editRules, page: { ...editRules.page, margin_bottom_mm: Number(e.target.value) } }); }} />
+            <label className="field-label" htmlFor="profile-edit-margin-bottom">下邊界 mm</label>
+            <input id="profile-edit-margin-bottom" type="number" value={editRules.page.margin_bottom_mm} onChange={(e) => { markUserProfileChoice(); setEditRules({ ...editRules, page: { ...editRules.page, margin_bottom_mm: Number(e.target.value) } }); }} />
           </div>
           <div>
-            <label className="field-label">左邊界 mm</label>
-            <input type="number" value={editRules.page.margin_left_mm} onChange={(e) => { markUserProfileChoice(); setEditRules({ ...editRules, page: { ...editRules.page, margin_left_mm: Number(e.target.value) } }); }} />
+            <label className="field-label" htmlFor="profile-edit-margin-left">左邊界 mm</label>
+            <input id="profile-edit-margin-left" type="number" value={editRules.page.margin_left_mm} onChange={(e) => { markUserProfileChoice(); setEditRules({ ...editRules, page: { ...editRules.page, margin_left_mm: Number(e.target.value) } }); }} />
           </div>
           <div>
-            <label className="field-label">右邊界 mm</label>
-            <input type="number" value={editRules.page.margin_right_mm} onChange={(e) => { markUserProfileChoice(); setEditRules({ ...editRules, page: { ...editRules.page, margin_right_mm: Number(e.target.value) } }); }} />
+            <label className="field-label" htmlFor="profile-edit-margin-right">右邊界 mm</label>
+            <input id="profile-edit-margin-right" type="number" value={editRules.page.margin_right_mm} onChange={(e) => { markUserProfileChoice(); setEditRules({ ...editRules, page: { ...editRules.page, margin_right_mm: Number(e.target.value) } }); }} />
           </div>
         </div>
-        <label className="field-label">中文字型</label>
-        <input value={editRules.fonts.eastAsia} onChange={(e) => { markUserProfileChoice(); setEditRules({ ...editRules, fonts: { ...editRules.fonts, eastAsia: e.target.value } }); }} />
-        <label className="field-label">英文字型</label>
-        <input value={editRules.fonts.ascii} onChange={(e) => { markUserProfileChoice(); setEditRules({ ...editRules, fonts: { ...editRules.fonts, ascii: e.target.value, hAnsi: e.target.value } }); }} />
-        <label className="field-label">內文字級 pt</label>
-        <input type="number" value={editRules.body.size_pt} onChange={(e) => { markUserProfileChoice(); setEditRules({ ...editRules, body: { ...editRules.body, size_pt: Number(e.target.value) } }); }} />
-        <label className="field-label">行距倍數</label>
-        <input type="number" step="0.1" value={editRules.body.line_spacing} onChange={(e) => { markUserProfileChoice(); setEditRules({ ...editRules, body: { ...editRules.body, line_spacing: Number(e.target.value) } }); }} />
+        <label className="field-label" htmlFor="profile-edit-font-eastasia">中文字型</label>
+        <input id="profile-edit-font-eastasia" value={editRules.fonts.eastAsia} onChange={(e) => { markUserProfileChoice(); setEditRules({ ...editRules, fonts: { ...editRules.fonts, eastAsia: e.target.value } }); }} />
+        <label className="field-label" htmlFor="profile-edit-font-ascii">英文字型</label>
+        <input id="profile-edit-font-ascii" value={editRules.fonts.ascii} onChange={(e) => { markUserProfileChoice(); setEditRules({ ...editRules, fonts: { ...editRules.fonts, ascii: e.target.value, hAnsi: e.target.value } }); }} />
+        <label className="field-label" htmlFor="profile-edit-size">內文字級 pt</label>
+        <input id="profile-edit-size" type="number" value={editRules.body.size_pt} onChange={(e) => { markUserProfileChoice(); setEditRules({ ...editRules, body: { ...editRules.body, size_pt: Number(e.target.value) } }); }} />
+        <label className="field-label" htmlFor="profile-edit-line-spacing">行距倍數</label>
+        <input id="profile-edit-line-spacing" type="number" step="0.1" value={editRules.body.line_spacing} onChange={(e) => { markUserProfileChoice(); setEditRules({ ...editRules, body: { ...editRules.body, line_spacing: Number(e.target.value) } }); }} />
         <div className="toolbar">
           <button className="btn btn-primary" type="button" disabled={Boolean(busy) || Boolean(job && ["queued", "inspecting", "fixing"].includes(job.status))} onClick={saveProfile}>儲存 profile</button>
-          <button className="btn btn-secondary" type="button" onClick={() => setEditRules(null)}>取消</button>
+          <button className="btn btn-secondary" type="button" onClick={closeProfileDraft}>取消</button>
         </div>
       </div>
     );
