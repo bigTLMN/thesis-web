@@ -701,6 +701,7 @@ input[type="file"] {
   border-radius: var(--radius-lg);
   padding: 20px;
   box-shadow: var(--shadow-card);
+  scroll-margin-top: 80px;
 }
 
 .profile-picker {
@@ -3055,10 +3056,6 @@ input[type="file"] {
   overflow-wrap: anywhere;
 }
 
-#upload {
-  scroll-margin-top: 80px;
-}
-
 .guide-page {
   overflow-x: hidden;
 }
@@ -3301,12 +3298,14 @@ input[type="file"] {
 }
 
 .guide-page .landing-faq-item summary:focus-visible {
-  outline: 2px solid var(--brand-green);
+  outline: 2px solid #0d6e4a;
   outline-offset: 2px;
 }
 
 .guide-page .landing-school-format-link,
 .guide-page .landing-block-lead a {
+  display: inline-flex;
+  align-items: center;
   min-height: 44px;
 }
 

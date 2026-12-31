@@ -228,3 +228,20 @@ def test_spa_routes_react_pages_remain_in_app():
     assert '{!job && page === "pricing"' in src
     assert '{!job && page === "oral"' in src
     assert '{!job && page === "home"' in src
+
+
+def test_entering_job_clears_upload_hash_so_refresh_restores_job():
+    src = APP_JSX.read_text(encoding="utf-8")
+    effect = _boot_effect(src)
+    commit_body = _function_body(src, "commitJob")
+
+    assert 'hash.replace(/^#/, "") === "upload"' in effect or 'hash === "upload"' in effect
+    assert "skipRestoreForUpload" in effect
+
+    helper = ""
+    if "function clearUploadHash(" in src:
+        helper = _function_body(src, "clearUploadHash")
+    clearing = f"{commit_body}\n{helper}"
+    assert "replaceState" in clearing, "進入工作後須清掉 #upload，重新整理才能恢復文件"
+    assert "upload" in clearing
+    assert "next?.id" in commit_body or "next &&" in commit_body or "if (next" in commit_body

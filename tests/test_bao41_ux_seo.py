@@ -176,3 +176,30 @@ def test_ndltd_product_nav_links_oral_and_topics_once(client, monkeypatch):
     nav = _product_nav(once)
     assert nav.count('<a href="/oral">口試練習</a>') == 1
     assert nav.count('<a href="/topics/">論文主題</a>') == 1
+
+
+def test_guide_formats_overview_link_uses_inline_flex_44px_target():
+    css = _css_outside_media_queries(STYLES.read_text(encoding="utf-8"))
+    bodies = _selector_rule_bodies(css, ".guide-page .landing-block-lead a")
+    assert bodies, ".guide-page .landing-block-lead a"
+    joined = "\n".join(bodies)
+    assert "min-height: 44px" in joined
+    assert "display: inline-flex" in joined or "display:inline-flex" in joined
+
+
+def test_guide_css_does_not_introduce_a_global_upload_selector():
+    css = _css_outside_media_queries(STYLES.read_text(encoding="utf-8"))
+    for match in re.finditer(r"([^{}]+)\{([^{}]*)\}", css):
+        selectors = [item.strip() for item in match.group(1).split(",")]
+        assert "#upload" not in selectors, "新增樣式須限定於 .guide-page，不可使用全域 #upload"
+    upload_card = "\n".join(_selector_rule_bodies(css, ".upload-card"))
+    assert "scroll-margin-top" in upload_card, "首頁 #upload 仍須避開固定導覽列"
+
+
+def test_guide_faq_focus_outline_meets_contrast_on_white():
+    css = _css_outside_media_queries(STYLES.read_text(encoding="utf-8"))
+    bodies = _selector_rule_bodies(css, ".guide-page .landing-faq-item summary:focus-visible")
+    assert bodies
+    joined = "\n".join(bodies)
+    assert "#0d6e4a" in joined or "var(--brand-green-ink)" in joined
+    assert "var(--brand-green)" not in joined.replace("var(--brand-green-ink)", "")

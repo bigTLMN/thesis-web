@@ -196,6 +196,19 @@ function writeLastJobId(jobId) {
   }
 }
 
+function clearUploadHash() {
+  try {
+    if ((window.location.hash || "").replace(/^#/, "") !== "upload") return;
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${window.location.pathname}${window.location.search}`,
+    );
+  } catch {
+    /* ignore history errors */
+  }
+}
+
 function readStoredOrderId() {
   try {
     return localStorage.getItem(PENDING_ORDER_STORAGE_KEY) || "";
@@ -731,6 +744,7 @@ export default function App() {
     jobIdRef.current = next?.id ?? null;
     setJob(next);
     writeLastJobId(next?.id || "");
+    if (next?.id) clearUploadHash();
   }
 
   function closeProfileDraft() {
