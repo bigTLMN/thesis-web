@@ -85,9 +85,11 @@ export default function OralPanel({ unlockEpoch = 0, onNeedUnlock, paymentsEnabl
           placeholder="貼上摘要、研究方法或主要發現…"
           onChange={(e) => setText(e.target.value)}
         />
+        <label className="field-label oral-file-label" htmlFor="oral-file">或上傳 .docx／.txt</label>
         <div className="oral-file-row">
           <input
             ref={fileRef}
+            id="oral-file"
             disabled={busy}
             type="file"
             accept=".docx,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
