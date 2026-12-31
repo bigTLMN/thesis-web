@@ -47,22 +47,30 @@ def check(page):
     expect(page.get_by_text("舊題目")).to_have_count(0)
 
     page.goto(ORIGIN + "/")
+    upload = page.locator("#upload .dropzone")
+    expect(upload).to_be_visible()
     for _ in range(2):
         with page.expect_file_chooser() as chooser:
-            page.get_by_role("button", name="開始免費健檢").click()
+            upload.click()
         chooser.value.set_files(file)
         alert = page.get_by_role("alert")
         expect(alert).to_have_text("請上傳 Word .docx 檔案")
         expect(alert).to_be_focused()
         expect(alert).to_be_in_viewport(ratio=1)
+    with page.expect_file_chooser() as chooser:
+        page.get_by_text("選擇 Word 檔案").click()
+    chooser.value.set_files(file)
+    alert = page.get_by_role("alert")
+    expect(alert).to_have_text("請上傳 Word .docx 檔案")
+    expect(alert).to_be_focused()
 
 
 if __name__ == "__main__":
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
         try:
-            for width in (390, 1440):
-                check(browser.new_page(viewport={"width": width, "height": 844}))
-                print(f"{width} × 844 通過")
+            for width, height in ((390, 844), (1280, 900), (1440, 844)):
+                check(browser.new_page(viewport={"width": width, "height": height}))
+                print(f"{width} × {height} 通過")
         finally:
             browser.close()

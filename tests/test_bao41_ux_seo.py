@@ -99,14 +99,21 @@ def test_landing_and_ssr_copy_uses_reference_rule_wording():
     for name, source in sources.items():
         for misleading in MISLEADING_COPY:
             assert misleading not in source, f"{name}: {misleading}"
-        assert REFERENCE_RULE_COPY in source, name
-        assert NOT_OFFICIAL_COPY in source, name
-    hero = "上傳 Word 論文後，系統會依所選的參考格式規則健檢"
+    homepage_lead = "找出格式問題，教你在 Word 裡修改"
+    homepage_rule = "參考規則，非系所正式規定"
+    homepage_step = "找出字型、邊界與段落格式差異"
+    for name in ("App.jsx", "index.html"):
+        assert homepage_lead in sources[name], name
+        assert homepage_rule in sources[name], name
+        assert "參考規則" in sources[name], name
+        assert "非系所正式規定" in sources[name], name
+        assert homepage_step in sources[name], name
+        assert "先看問題" in sources[name], name
+        assert "知道怎麼改" in sources[name], name
+        assert "原檔不會被覆寫" in sources[name], name
+    assert REFERENCE_RULE_COPY in sources["main.py"]
+    assert NOT_OFFICIAL_COPY in sources["main.py"]
     step = "上傳或試玩後，會依所選的參考格式規則健檢"
-    assert hero in sources["App.jsx"]
-    assert hero in sources["index.html"]
-    assert step in sources["App.jsx"]
-    assert step in sources["index.html"]
     assert step in sources["main.py"]
 
 
@@ -115,8 +122,10 @@ def test_homepage_and_guide_ssr_copy_is_honest(client):
     assert home.status_code == 200
     for misleading in MISLEADING_COPY:
         assert misleading not in home.text
-    assert REFERENCE_RULE_COPY in home.text
-    assert NOT_OFFICIAL_COPY in home.text
+    assert "找出格式問題，教你在 Word 裡修改" in home.text
+    assert "參考規則，非系所正式規定" in home.text
+    assert "參考規則" in home.text
+    assert "非系所正式規定" in home.text
 
     guide = client.get("/guide")
     assert guide.status_code == 200

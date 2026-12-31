@@ -46,7 +46,8 @@ def test_frontend_has_no_login_gate(client):
     assert home.status_code == 200
     html = home.text
     assert "邀請碼" not in html
-    assert "登入" not in html
+    assert "免登入" in html
+    assert "登入" not in html.replace("免登入", "")
     assert 'id="root"' in html
     marker = 'type="module"'
     if marker in html:

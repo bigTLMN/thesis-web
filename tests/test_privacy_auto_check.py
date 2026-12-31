@@ -46,12 +46,19 @@ def test_file_retention_note_js_constants_include_automatic_check():
 
 
 def test_static_fallback_and_react_retention_text_are_identical():
-    static_text = _static_fallback_retention_text(INDEX_HTML.read_text(encoding="utf-8"))
+    html = INDEX_HTML.read_text(encoding="utf-8")
+    static_text = _static_fallback_retention_text(html)
     landing = _js_file_retention_note(LANDING_DATA)
     school = _js_file_retention_note(SCHOOL_JS)
     assert AUTO_CHECK in static_text
     assert static_text == landing
     assert landing == school
+    details = re.search(r"<details\b[^>]*>.*?file-retention-note.*?</details>", html, re.S)
+    assert details is not None, "完整檔案保存說明須放在可收合的 details 內"
+    assert 'class="file-retention-note"' in details.group(0)
+    app_src = (ROOT / "web" / "src" / "App.jsx").read_text(encoding="utf-8")
+    assert "<details" in app_src
+    assert 'className="file-retention-note"' in app_src
 
 
 def test_privacy_page_states_automatic_check_without_manual_review(client):
