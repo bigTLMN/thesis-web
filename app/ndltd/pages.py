@@ -1113,6 +1113,215 @@ def _rewrite_topic_page(html: str) -> str:
     )
     if "topic-methodology" not in html and _STATS_BLOCK_END in html:
         html = html.replace(_STATS_BLOCK_END, note + _STATS_BLOCK_END, 1)
+    return _upgrade_topic_detail_visual(html)
+
+
+_TOPIC_DETAIL_STYLE_ID = "r13-topic-detail-visual"
+_TOPIC_HERO_LEAD_RE = re.compile(
+    r"(<h1\b[^>]*>.*?</h1>\s*)<p(?:\s[^>]*)?>在國家圖書館.*?題名包含「([^」]+)」"
+    r"的論文共 <b>([^<]+)</b> 篇，為三年總量第 (\d+) 名.*?</p>",
+    re.I | re.S,
+)
+_TOPIC_RAW_GROWTH_STAT_RE = re.compile(
+    r'<div class="stat">(?:<svg\b[^>]*>.*?</svg>)?<b class="(?:up|down)">[^<]*</b>'
+    r"<span>原始篇數成長率（112→114）</span></div>",
+    re.I | re.S,
+)
+_TOPIC_DETAIL_STAT_RE = re.compile(
+    r'<div class="stat">(<b\b[^>]*>.*?</b><span>(.*?)</span>)</div>',
+    re.I | re.S,
+)
+_TOPIC_FORMULA_NOTE_RE = re.compile(
+    r'<p class="note">原始篇數成長率＝.*?</p>',
+    re.I | re.S,
+)
+_TOPIC_LONG_CTA_RE = re.compile(
+    r'(<aside class="cta"[^>]*>.*?<p>)找到研究方向與參考文獻後，上傳自己的論文檔案，即可使用免費論文格式健檢，'
+    r"檢查頁碼、目錄、章節層級等常見格式問題。(</p>)",
+    re.I | re.S,
+)
+_TOPIC_DETAIL_KPI_ICONS = (
+    (
+        "三年合計",
+        '<svg class="lucide lucide-file-text kpi-icon" xmlns="http://www.w3.org/2000/svg" '
+        'width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+        '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>'
+        '<path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>'
+        "</svg>",
+    ),
+    (
+        "排名",
+        '<svg class="lucide lucide-trophy kpi-icon" xmlns="http://www.w3.org/2000/svg" '
+        'width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+        '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>'
+        '<path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/>'
+        '<path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/>'
+        '<path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>'
+        "</svg>",
+    ),
+    (
+        "占比成長率",
+        '<svg class="lucide lucide-chart-column kpi-icon" xmlns="http://www.w3.org/2000/svg" '
+        'width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+        '<path d="M3 3v18h18"/><path d="M7 16v-5"/><path d="M12 16V8"/><path d="M17 16v-3"/>'
+        "</svg>",
+    ),
+)
+_TOPIC_DETAIL_CSS = """
+<style id="r13-topic-detail-visual">
+html,body{max-width:100%;overflow-x:hidden}
+body.topic-detail .wrap{padding:0 16px}
+body.topic-detail header.site{padding:6px 0}
+body.topic-detail nav.bc{margin:4px 0 0}
+body.topic-detail h1{font-size:1.15rem;line-height:1.28;margin:4px 0 2px;overflow-wrap:anywhere}
+body.topic-detail .lead,body.topic-detail main>p{margin:0 0 8px;color:#3e4c59;font-size:.9rem;line-height:1.45}
+body.topic-detail .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
+body.topic-detail .stat:nth-child(2){grid-column:1 / -1;grid-row:2}
+body.topic-detail .stat:nth-child(3){grid-column:2;grid-row:1}
+body.topic-detail .stat{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;column-gap:8px;align-items:center;padding:8px 10px;min-width:0;text-align:left}
+body.topic-detail .stat .kpi-icon{grid-row:1 / span 2;color:#1d4e89;flex-shrink:0}
+body.topic-detail .stat b{font-size:1.15rem;line-height:1.15;color:#1d4e89}
+body.topic-detail .stat span{font-size:.8rem;color:#3e4c59;line-height:1.25}
+body.topic-detail .note{color:#3e4c59}
+body.topic-detail svg.chart{max-width:100%;height:auto}
+body.topic-detail .cta{background:#fff7ed;border-color:#fed7aa}
+body.topic-detail .cta h2,body.topic-detail .cta p{color:#7c2d12}
+body.topic-detail .cta .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;background:#b83b08;color:#fff;padding:10px 16px;box-sizing:border-box}
+@media (max-width:640px){
+body.topic-detail .two{grid-template-columns:minmax(0,1fr)}
+body.topic-detail .cta .btn{width:100%}
+body.topic-detail .overview-cards-table{width:100%;border:0}
+body.topic-detail .overview-cards-table thead{display:none}
+body.topic-detail .overview-cards-table tbody{display:grid;gap:10px}
+body.topic-detail .overview-cards-table tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;background:#fff;border:1px solid #e1e6eb;border-radius:10px;padding:12px 14px}
+body.topic-detail .overview-cards-table td{border:0;padding:0;text-align:left}
+body.topic-detail .overview-cards-table td:first-child{font-weight:700}
+body.topic-detail .overview-cards-table td:not(:first-child){text-align:right;font-weight:700;color:#1d4e89}
+body.topic-detail .overview-cards-table td:not(:first-child)::before{content:attr(data-label);display:inline;margin-right:8px;font-weight:600;color:#3e4c59}
+body.topic-detail .topic-year-table tr{grid-template-columns:minmax(0,1fr) auto}
+body.topic-detail .topic-year-table td:first-child{grid-column:1 / -1;border-bottom:1px solid #eef3f8;padding:0 0 6px}
+body.topic-detail .topic-year-table td:not(:first-child){grid-column:1 / -1;display:flex;justify-content:space-between;align-items:baseline;gap:12px;text-align:right;font-weight:700;color:#1d4e89}
+body.topic-detail .topic-year-table td:not(:first-child)::before{display:block;text-align:left;font-weight:600;color:#3e4c59}
+body.topic-detail .tablewrap{overflow-x:hidden}
+}
+@media (min-width:641px){
+body.topic-detail h1{font-size:1.65rem;margin:12px 0 8px}
+body.topic-detail .stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}
+body.topic-detail .stat:nth-child(2),body.topic-detail .stat:nth-child(3){grid-column:auto;grid-row:auto}
+body.topic-detail .stat b{font-size:1.35rem}
+}
+</style>
+""".strip()
+
+
+def _ensure_topic_detail_body_class(html: str) -> str:
+    body_match = _BODY_CLASS_RE.search(html)
+    if body_match and re.search(r"\btopic-detail\b", body_match.group(0)):
+        return html
+
+    def add_class(match: re.Match[str]) -> str:
+        attrs = match.group(1) or ""
+        class_match = re.search(r'\bclass\s*=\s*["\']([^"\']*)["\']', attrs, flags=re.I)
+        if class_match:
+            classes = (class_match.group(1) + " topic-detail").strip()
+            attrs = attrs[: class_match.start()] + f'class="{classes}"' + attrs[class_match.end() :]
+            return f"<body{attrs}>"
+        return f'<body class="topic-detail"{attrs}>'
+
+    if _BODY_CLASS_RE.search(html):
+        return _BODY_CLASS_RE.sub(add_class, html, count=1)
+    return html
+
+
+def _tighten_topic_detail_hero(html: str) -> str:
+    def replace(match: re.Match[str]) -> str:
+        keyword, total, rank = match.group(2), match.group(3), match.group(4)
+        lead = (
+            f'<p class="lead">題名包含「{keyword}」，'
+            f"112–114 學年共 {html_lib.escape(total)} 篇，三年總量第 {rank} 名。</p>"
+        )
+        return match.group(1) + lead
+
+    return _TOPIC_HERO_LEAD_RE.sub(replace, html, count=1)
+
+
+def _upgrade_topic_detail_kpis(html: str) -> str:
+    html = _TOPIC_RAW_GROWTH_STAT_RE.sub("", html, count=1)
+    html = html.replace(
+        "<span>占比標準化成長率（112→114）</span>",
+        "<span>占比成長率（112→114）</span>",
+    )
+
+    def add_icon(match: re.Match[str]) -> str:
+        inner, label = match.group(1), match.group(2)
+        icon = ""
+        for key, svg in _TOPIC_DETAIL_KPI_ICONS:
+            if key in label:
+                icon = svg
+                break
+        return f'<div class="stat">{icon}{inner}</div>'
+
+    stats_at = html.find('class="stats"')
+    if stats_at == -1:
+        return html
+    block_end = html.find(_STATS_BLOCK_END, stats_at)
+    if block_end == -1:
+        block_end = html.find("</main>", stats_at)
+    if block_end == -1:
+        return html
+    block = html[stats_at:block_end]
+    if "kpi-icon" in block:
+        return html
+    updated = _TOPIC_DETAIL_STAT_RE.sub(add_icon, block)
+    return html[:stats_at] + updated + html[block_end:]
+
+
+def _shorten_topic_detail_notes(html: str) -> str:
+    html = _TOPIC_FORMULA_NOTE_RE.sub(
+        '<p class="note topic-growth-note">占比成長率依各學年占比計算。</p>',
+        html,
+        count=1,
+    )
+    return _TOPIC_LONG_CTA_RE.sub(r"\1上傳論文，即可免費檢查格式。\2", html, count=1)
+
+
+def _annotate_topic_detail_tables(html: str) -> str:
+    seen = {"n": 0}
+
+    def replace(match: re.Match[str]) -> str:
+        table = _annotate_table_labels(match.group(0))
+        seen["n"] += 1
+        if seen["n"] == 1 and "topic-year-table" not in table:
+            table = table.replace(
+                'class="overview-cards-table"',
+                'class="overview-cards-table topic-year-table"',
+                1,
+            )
+        return table
+
+    return _TABLE_RE.sub(replace, html)
+
+
+def _inject_topic_detail_style(html: str) -> str:
+    if _TOPIC_DETAIL_STYLE_ID in html:
+        return html
+    if "</head>" in html:
+        return html.replace("</head>", _TOPIC_DETAIL_CSS + "</head>", 1)
+    if "</HEAD>" in html:
+        return html.replace("</HEAD>", _TOPIC_DETAIL_CSS + "</HEAD>", 1)
+    return _TOPIC_DETAIL_CSS + html
+
+
+def _upgrade_topic_detail_visual(html: str) -> str:
+    html = _ensure_topic_detail_body_class(html)
+    html = _tighten_topic_detail_hero(html)
+    html = _upgrade_topic_detail_kpis(html)
+    html = _shorten_topic_detail_notes(html)
+    html = _annotate_topic_detail_tables(html)
+    html = _inject_topic_detail_style(html)
     return html
 
 
