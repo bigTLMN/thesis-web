@@ -1482,13 +1482,34 @@ _SCHOOLS_JS = """
 (function(){
   var q=document.getElementById('school-filter');
   var list=document.getElementById('school-list');
+  var rankQ=document.getElementById('school-rank-filter');
+  var rankTable=document.querySelector('table.school-rank-table');
+  var rankRows=rankTable?[].slice.call(rankTable.querySelectorAll('tbody tr')):[];
+  var rankCnt=document.getElementById('school-rank-count');
+  function norm(s){return (s||'').toLowerCase().replace(/台/g,'臺').replace(/\\s+/g,'');}
+  var ALIAS={'臺大':'國立臺灣大學','台大':'國立臺灣大學','清大':'國立清華大學','成大':'國立成功大學','政大':'國立政治大學','交大':'國立陽明交通大學','陽明交大':'國立陽明交通大學','師大':'國立臺灣師範大學','臺科大':'國立臺灣科技大學','台科大':'國立臺灣科技大學','北科大':'國立臺北科技大學'};
+  function queryOf(v){return ALIAS[v]||v;}
+  function nameOk(name,v,qn){return !v || name.indexOf(v)!==-1 || name.indexOf(qn)!==-1;}
+  function applyRank(){
+    if(!rankQ||!rankRows.length)return;
+    var v=norm(rankQ.value);
+    var qn=queryOf(v);
+    var n=0;
+    rankRows.forEach(function(tr){
+      var name=norm(tr.getAttribute('data-name')||tr.textContent);
+      var ok=nameOk(name,v,qn);
+      tr.hidden=!ok;
+      tr.classList.toggle('is-collapsed', !ok);
+      if(ok) n++;
+    });
+    if(rankCnt) rankCnt.textContent=v?(n?('符合 '+n+' 所學校'):'找不到符合的學校，請改輸入完整校名，例如：國立臺灣大學'):'';
+  }
+  if(rankQ) rankQ.addEventListener('input', applyRank);
+  applyRank();
   if(!list)return;
   var items=[].slice.call(list.querySelectorAll('li'));
   var cnt=document.getElementById('filter-count');
   var expanded=false;
-  function norm(s){return (s||'').toLowerCase().replace(/台/g,'臺').replace(/\\s+/g,'');}
-  var ALIAS={'臺大':'國立臺灣大學','台大':'國立臺灣大學','清大':'國立清華大學','成大':'國立成功大學','政大':'國立政治大學','交大':'國立陽明交通大學','陽明交大':'國立陽明交通大學','師大':'國立臺灣師範大學','臺科大':'國立臺灣科技大學','台科大':'國立臺灣科技大學','北科大':'國立臺北科技大學'};
-  function queryOf(v){return ALIAS[v]||v;}
   function countOf(li){
     var text=((li.querySelector('.c')||{}).textContent)||'';
     var n=parseInt(text.replace(/[^\\d]/g,''),10);
@@ -1516,8 +1537,7 @@ _SCHOOLS_JS = """
     var n=0;
     items.forEach(function(li){
       var name=norm(li.getAttribute('data-name'));
-      var nameOk=!v || name.indexOf(v)!==-1 || name.indexOf(qn)!==-1;
-      var visible=searching ? nameOk : (expanded || isTop(li));
+      var visible=searching ? nameOk(name,v,qn) : (expanded || isTop(li));
       li.classList.toggle('is-collapsed', !visible);
       li.hidden=!visible;
       if(visible) n++;
@@ -1687,6 +1707,126 @@ def _rewrite_topics_overview(html: str) -> str:
     return html
 
 
+_LUCIDE_SVG_ATTRS = (
+    'xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" '
+    'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" '
+    'stroke-linejoin="round" aria-hidden="true"'
+)
+_KPI_ICONS = (
+    (
+        "學校數",
+        f'<svg class="lucide lucide-building-2 kpi-icon" {_LUCIDE_SVG_ATTRS}>'
+        '<path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/>'
+        '<path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/>'
+        '<path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/>'
+        '<path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/>'
+        "</svg>",
+    ),
+    (
+        "系所數",
+        f'<svg class="lucide lucide-library kpi-icon" {_LUCIDE_SVG_ATTRS}>'
+        '<path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/>'
+        "</svg>",
+    ),
+    (
+        "論文總數",
+        f'<svg class="lucide lucide-file-text kpi-icon" {_LUCIDE_SVG_ATTRS}>'
+        '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>'
+        '<path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>'
+        "</svg>",
+    ),
+    (
+        "熱門系所專頁數",
+        f'<svg class="lucide lucide-flame kpi-icon" {_LUCIDE_SVG_ATTRS}>'
+        '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 '
+        '.5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>'
+        "</svg>",
+    ),
+)
+_RANK_CHEVRON = (
+    '<svg class="lucide lucide-chevron-right rank-chevron" xmlns="http://www.w3.org/2000/svg" '
+    'width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    '<path d="m9 18 6-6-6-6"/>'
+    "</svg>"
+)
+_OVERVIEW_HEADER_HTML = (
+    '<header class="site"><div class="wrap site-header-bar">'
+    '<a class="site-brand" href="https://thesis.tmfdesk.com/">論文格式健檢</a>'
+    '<nav class="site-header-nav" aria-label="網站導覽">'
+    '<a href="/">免費論文健檢</a>'
+    '<a href="/guide">使用指南</a>'
+    "</nav></div></header>"
+)
+_SCHOOLS_VISUAL_STYLE_ID = "r4-schools-visual"
+_SCHOOLS_VISUAL_CSS = """
+<style id="r4-schools-visual">
+html,body{max-width:100%;overflow-x:hidden}
+body.schools-overview header.site{padding:8px 0}
+body.schools-overview .site-header-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px}
+body.schools-overview .site-brand,body.schools-overview .site-header-nav a{display:inline-flex;align-items:center;min-height:44px;min-width:44px;color:#fff}
+body.schools-overview .site-header-nav{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+body.schools-overview .site-header-nav a{font-weight:600;font-size:.95rem;padding:0 4px}
+body.schools-overview nav.bc{margin:6px 0 0}
+body.schools-overview h1{font-size:1.22rem;line-height:1.28;margin:6px 0 4px}
+body.schools-overview .lead{margin:0 0 8px;color:#3e4c59;font-size:.9rem;line-height:1.45}
+body.schools-overview .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
+body.schools-overview .stat{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;column-gap:8px;align-items:center;padding:8px 10px;min-width:0}
+body.schools-overview .stat .kpi-icon{grid-row:1 / span 2;color:#1d4e89;flex-shrink:0}
+body.schools-overview .stat .n{font-size:1.15rem;line-height:1.15}
+body.schools-overview .stat .l{font-size:.8rem;color:#3e4c59;line-height:1.25}
+body.schools-overview section{padding:12px 12px;margin:10px 0}
+body.schools-overview .school-rank-search{margin:0 0 8px}
+body.schools-overview .school-rank-search label{display:block;font-weight:600;margin:0 0 6px;color:#1f2933}
+body.schools-overview #school-rank-filter{width:100%;max-width:100%;min-height:44px;padding:10px 12px;border:1px solid #94a3b8;border-radius:8px;font-size:1rem;background:#fff;color:#1f2933}
+body.schools-overview #school-rank-count{min-height:1.2em;margin:6px 0 0;color:#3e4c59}
+body.schools-overview .school-rank-table .rank-badge{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;padding:0 6px;border-radius:999px;background:#e8f0fa;color:#1d4e89;font-weight:700;font-size:.85rem}
+body.schools-overview .school-rank-table .rank-chevron{color:#1d4e89;flex-shrink:0}
+@media (min-width:641px){body.schools-overview .school-rank-table .rank-chevron{display:none}}
+@media (max-width:640px){
+body.schools-overview .school-rank-table,body.schools-overview .school-rank-table tbody{display:block;width:100%;border:0}
+body.schools-overview .school-rank-table thead{display:none}
+body.schools-overview .school-rank-table tr{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;background:#fff;border:1px solid #e1e6eb;border-radius:10px;padding:0 10px;margin:0 0 6px;grid-template-columns:none}
+body.schools-overview .school-rank-table td{display:flex;align-items:center;border:0;padding:0;text-align:left;min-width:0}
+body.schools-overview .school-rank-table td:first-child{grid-column:auto;font-weight:700;border:0;padding:0;flex:0 0 auto}
+body.schools-overview .school-rank-table td:nth-child(2){flex:1 1 auto;min-width:0}
+body.schools-overview .school-rank-table td:nth-child(2) a{display:inline-flex;align-items:center;min-height:44px;overflow-wrap:anywhere}
+body.schools-overview .school-rank-table td.num{margin-left:auto;flex:0 0 auto;text-align:right;white-space:nowrap;color:#1f2933;font-weight:600}
+body.schools-overview .school-rank-table td:not(:first-child)::before{content:none;display:none}
+body.schools-overview .school-rank-table .rank-chevron{margin-left:2px}
+body.schools-overview .schools li{display:flex;align-items:center;min-height:44px;padding:4px 10px}
+body.schools-overview .schools a{min-height:44px}
+}
+@media (min-width:641px){
+body.schools-overview h1{font-size:1.7rem;margin:12px 0 8px}
+body.schools-overview .stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}
+body.schools-overview .stat .n{font-size:1.6rem}
+}
+</style>
+""".strip()
+_RANK_SEARCH_HTML = (
+    '<div class="school-rank-search">'
+    '<label for="school-rank-filter">搜尋學校名稱</label>'
+    '<input class="search" id="school-rank-filter" type="search" '
+    'placeholder="輸入學校名稱，例如：臺灣大學" autocomplete="off">'
+    '<p class="lead" id="school-rank-count" aria-live="polite"></p>'
+    "</div>"
+)
+_RANK_ROW_RE = re.compile(
+    r"<tr\b([^>]*)>\s*<td\b([^>]*)>(.*?)</td>\s*<td\b([^>]*)>(.*?)</td>\s*<td\b([^>]*)>(.*?)</td>\s*</tr>",
+    re.I | re.S,
+)
+_STAT_CARD_RE = re.compile(
+    r'<div class="stat"><div class="n">(.*?)</div><div class="l">(.*?)</div></div>',
+    re.I | re.S,
+)
+_SITE_HEADER_BLOCK_RE = re.compile(
+    r'<header\b[^>]*\bclass\s*=\s*["\'][^"\']*\bsite\b[^"\']*["\'][^>]*>.*?</header>',
+    re.I | re.S,
+)
+_BODY_CLASS_RE = re.compile(r"<body\b([^>]*)>", re.I)
+
+
 def _annotate_school_table(html: str) -> str:
     match = _TABLE_RE.search(html)
     if not match:
@@ -1695,9 +1835,115 @@ def _annotate_school_table(html: str) -> str:
     return html[: match.start()] + table + html[match.end() :]
 
 
+def _ensure_overview_body_class(html: str) -> str:
+    if "schools-overview" in html:
+        return html
+
+    def add_class(match: re.Match[str]) -> str:
+        attrs = match.group(1) or ""
+        class_match = re.search(r'\bclass\s*=\s*["\']([^"\']*)["\']', attrs, flags=re.I)
+        if class_match:
+            classes = (class_match.group(1) + " schools-overview").strip()
+            attrs = attrs[: class_match.start()] + f'class="{classes}"' + attrs[class_match.end() :]
+            return f"<body{attrs}>"
+        return f'<body class="schools-overview"{attrs}>'
+
+    if _BODY_CLASS_RE.search(html):
+        return _BODY_CLASS_RE.sub(add_class, html, count=1)
+    return html
+
+
+def _upgrade_overview_header(html: str) -> str:
+    if "免費論文健檢" in html and 'href="/guide"' in html and "site-header-nav" in html:
+        return html
+    if _SITE_HEADER_BLOCK_RE.search(html):
+        return _SITE_HEADER_BLOCK_RE.sub(_OVERVIEW_HEADER_HTML, html, count=1)
+    return html
+
+
+def _upgrade_overview_kpis(html: str) -> str:
+    html = html.replace("系所數（以學校＋系所計）", "系所數")
+    html = html.replace("112–114 學年度論文總數", "論文總數")
+    if "kpi-icon" in html:
+        return html
+
+    def add_icon(match: re.Match[str]) -> str:
+        number, label = match.group(1), match.group(2)
+        icon = ""
+        for key, svg in _KPI_ICONS:
+            if key in label:
+                icon = svg
+                break
+        return f'<div class="stat">{icon}<div class="n">{number}</div><div class="l">{label}</div></div>'
+
+    return _STAT_CARD_RE.sub(add_icon, html)
+
+
+def _inject_rank_search(html: str) -> str:
+    if 'id="school-rank-filter"' in html:
+        return html
+    marker = "<h2>論文數較多的學校</h2>"
+    if marker not in html:
+        return html
+    return html.replace(marker, marker + _RANK_SEARCH_HTML, 1)
+
+
+def _upgrade_rank_rows(html: str) -> str:
+    match = _TABLE_RE.search(html)
+    if not match:
+        return html
+    table = match.group(0)
+    if "school-rank-table" not in table:
+        table = table.replace(
+            'class="overview-cards-table"',
+            'class="overview-cards-table school-rank-table"',
+            1,
+        )
+        if "school-rank-table" not in table:
+            table = re.sub(r"<table\b", '<table class="school-rank-table"', table, count=1, flags=re.I)
+
+    def upgrade_row(row_match: re.Match[str]) -> str:
+        row = row_match.group(0)
+        if "<th" in row.lower() or "rank-badge" in row:
+            return row
+        tr_attrs, rank_attrs, rank_html, school_attrs, school_html, count_attrs, count_html = row_match.groups()
+        rank_text = _plain_text(rank_html)
+        school_name = _plain_text(school_html)
+        if "data-name=" not in tr_attrs:
+            tr_attrs = f'{tr_attrs} data-name="{html_lib.escape(school_name, quote=True)}"'
+        if "rank-badge" not in rank_html:
+            rank_html = f'<span class="rank-badge">{html_lib.escape(rank_text)}</span>'
+        if "rank-chevron" not in count_html:
+            count_html = f"{count_html}{_RANK_CHEVRON}"
+        return (
+            f"<tr{tr_attrs}><td{rank_attrs}>{rank_html}</td>"
+            f"<td{school_attrs}>{school_html}</td>"
+            f"<td{count_attrs}>{count_html}</td></tr>"
+        )
+
+    table = _RANK_ROW_RE.sub(upgrade_row, table)
+    return html[: match.start()] + table + html[match.end() :]
+
+
+def _inject_schools_visual_style(html: str) -> str:
+    if _SCHOOLS_VISUAL_STYLE_ID in html:
+        return html
+    if "</head>" in html:
+        return html.replace("</head>", _SCHOOLS_VISUAL_CSS + "</head>", 1)
+    if "</HEAD>" in html:
+        return html.replace("</HEAD>", _SCHOOLS_VISUAL_CSS + "</HEAD>", 1)
+    return _SCHOOLS_VISUAL_CSS + html
+
+
 def _rewrite_schools_overview(html: str) -> str:
     html = _annotate_school_table(html)
     html = _inject_head_style(html)
+    html = _ensure_overview_body_class(html)
+    html = _upgrade_overview_header(html)
+    html = _upgrade_overview_kpis(html)
+    html = _inject_rank_search(html)
+    html = _upgrade_rank_rows(html)
+    html = _inject_schools_visual_style(html)
     if 'id="school-toggle-all"' not in html:
         button = (
             '<p class="school-toggle-wrap"><button type="button" id="school-toggle-all" class="btn-secondary">'
