@@ -1487,7 +1487,7 @@ _SCHOOLS_JS = """
   var rankRows=rankTable?[].slice.call(rankTable.querySelectorAll('tbody tr')):[];
   var rankCnt=document.getElementById('school-rank-count');
   function norm(s){return (s||'').toLowerCase().replace(/台/g,'臺').replace(/\\s+/g,'');}
-  var ALIAS={'臺大':'國立臺灣大學','台大':'國立臺灣大學','清大':'國立清華大學','成大':'國立成功大學','政大':'國立政治大學','交大':'國立陽明交通大學','陽明交大':'國立陽明交通大學','師大':'國立臺灣師範大學','臺科大':'國立臺灣科技大學','台科大':'國立臺灣科技大學','北科大':'國立臺北科技大學'};
+  var ALIAS={'臺大':'國立臺灣大學','清大':'國立清華大學','成大':'國立成功大學','政大':'國立政治大學','交大':'國立陽明交通大學','陽明交大':'國立陽明交通大學','師大':'國立臺灣師範大學','臺科大':'國立臺灣科技大學','北科大':'國立臺北科技大學'};
   function queryOf(v){return ALIAS[v]||v;}
   function nameOk(name,v,qn){return !v || name.indexOf(v)!==-1 || name.indexOf(qn)!==-1;}
   function applyRank(){
@@ -1502,7 +1502,7 @@ _SCHOOLS_JS = """
       tr.classList.toggle('is-collapsed', !ok);
       if(ok) n++;
     });
-    if(rankCnt) rankCnt.textContent=v?(n?('符合 '+n+' 所學校'):'找不到符合的學校，請改輸入完整校名，例如：國立臺灣大學'):'';
+    if(rankCnt) rankCnt.textContent=v?(n?('符合 '+n+' 所學校'):'在「論文數較多的學校」中找不到符合的學校，請改輸入完整校名，或改用下方全部學校搜尋，例如：國立臺灣大學'):'';
   }
   if(rankQ) rankQ.addEventListener('input', applyRank);
   applyRank();
@@ -1542,7 +1542,7 @@ _SCHOOLS_JS = """
       li.hidden=!visible;
       if(visible) n++;
     });
-    if(cnt) cnt.textContent=searching?(n?('符合 '+n+' 所學校'):'找不到符合的學校，請改輸入完整校名，例如：國立臺灣大學'):'';
+    if(cnt) cnt.textContent=searching?(n?('符合 '+n+' 所學校'):'在「全部學校」中找不到符合的學校，請改輸入完整校名，例如：國立臺灣大學'):'';
     if(toggle){
       toggle.hidden=searching;
       toggle.textContent=(expanded && !searching)?'只顯示論文數前 20 所':('顯示全部（共 '+items.length+' 所）');
@@ -1778,7 +1778,11 @@ body.schools-overview .stat .l{font-size:.8rem;color:#3e4c59;line-height:1.25}
 body.schools-overview section{padding:12px 12px;margin:10px 0}
 body.schools-overview .school-rank-search{margin:0 0 8px}
 body.schools-overview .school-rank-search label{display:block;font-weight:600;margin:0 0 6px;color:#1f2933}
-body.schools-overview #school-rank-filter{width:100%;max-width:100%;min-height:44px;padding:10px 12px;border:1px solid #94a3b8;border-radius:8px;font-size:1rem;background:#fff;color:#1f2933}
+body.schools-overview #school-rank-filter{width:100%;max-width:100%;min-height:44px;padding:10px 12px;border:1px solid #64748b;border-radius:8px;font-size:1rem;background:#fff;color:#1f2933}
+tr[hidden], .schools li[hidden] { display: none !important; }
+body.schools-overview .school-rank-table tbody tr{position:relative}
+body.schools-overview .school-rank-table td:nth-child(2) a::after{content:"";position:absolute;inset:0;z-index:1}
+body.schools-overview .school-rank-table .rank-chevron{pointer-events:none}
 body.schools-overview #school-rank-count{min-height:1.2em;margin:6px 0 0;color:#3e4c59}
 body.schools-overview .school-rank-table .rank-badge{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;padding:0 6px;border-radius:999px;background:#e8f0fa;color:#1d4e89;font-weight:700;font-size:.85rem}
 body.schools-overview .school-rank-table .rank-chevron{color:#1d4e89;flex-shrink:0}
@@ -1786,7 +1790,7 @@ body.schools-overview .school-rank-table .rank-chevron{color:#1d4e89;flex-shrink
 @media (max-width:640px){
 body.schools-overview .school-rank-table,body.schools-overview .school-rank-table tbody{display:block;width:100%;border:0}
 body.schools-overview .school-rank-table thead{display:none}
-body.schools-overview .school-rank-table tr{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;background:#fff;border:1px solid #e1e6eb;border-radius:10px;padding:0 10px;margin:0 0 6px;grid-template-columns:none}
+body.schools-overview .school-rank-table tr{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;background:#fff;border:1px solid #e1e6eb;border-radius:10px;padding:0 10px;margin:0 0 6px;grid-template-columns:none;position:relative}
 body.schools-overview .school-rank-table td{display:flex;align-items:center;border:0;padding:0;text-align:left;min-width:0}
 body.schools-overview .school-rank-table td:first-child{grid-column:auto;font-weight:700;border:0;padding:0;flex:0 0 auto}
 body.schools-overview .school-rank-table td:nth-child(2){flex:1 1 auto;min-width:0}
