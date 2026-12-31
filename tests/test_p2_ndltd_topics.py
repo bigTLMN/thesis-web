@@ -376,7 +376,7 @@ def test_topics_overview_top20_filter_and_all_canonical_links(client, repo_seo_p
     assert len(tables) >= 2
     assert 'class="overview-cards-table"' in tables[0] or "overview-cards-table" in tables[0]
     assert "overview-cards-table" in tables[1]
-    for label in ("主題", "112", "113", "114", "合計", "占比成長率"):
+    for label in ("主題", "112 學年", "113 學年", "114 學年", "合計", "占比成長率"):
         assert f'data-label="{label}"' in tables[1]
     assert 'data-label="上升分數"' in tables[0]
     main_rows = [row for row in TR_RE.findall(tables[1]) if "<td" in row.lower()]
