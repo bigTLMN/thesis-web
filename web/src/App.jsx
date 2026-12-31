@@ -196,6 +196,19 @@ function writeLastJobId(jobId) {
   }
 }
 
+function clearUploadHash() {
+  try {
+    if ((window.location.hash || "").replace(/^#/, "") !== "upload") return;
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${window.location.pathname}${window.location.search}`,
+    );
+  } catch {
+    /* ignore history errors */
+  }
+}
+
 function readStoredOrderId() {
   try {
     return localStorage.getItem(PENDING_ORDER_STORAGE_KEY) || "";
@@ -383,7 +396,9 @@ export default function App() {
           /* school preset is best-effort; keep the default profile */
         }
         const lastJobId = readLastJobId();
-        if (lastJobId && currentPage() === "home") {
+        const skipRestoreForUpload =
+          currentPage() === "home" && window.location.hash.replace(/^#/, "") === "upload";
+        if (lastJobId && currentPage() === "home" && !skipRestoreForUpload) {
           try {
             await openJob(lastJobId);
           } catch {
@@ -399,6 +414,16 @@ export default function App() {
     if (!boot) {
       window.TMFMember?.refresh?.();
     }
+  }, [boot]);
+
+  useEffect(() => {
+    if (boot) return undefined;
+    const hash = (window.location.hash || "").replace(/^#/, "");
+    if (!hash) return undefined;
+    const timer = window.setTimeout(() => {
+      document.getElementById(hash)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [boot]);
 
   useEffect(() => {
@@ -719,6 +744,7 @@ export default function App() {
     jobIdRef.current = next?.id ?? null;
     setJob(next);
     writeLastJobId(next?.id || "");
+    if (next?.id) clearUploadHash();
   }
 
   function closeProfileDraft() {
@@ -1731,12 +1757,10 @@ export default function App() {
 
       <div id="main-content" tabIndex={-1}>
       {!job && page === "guide" ? (
-        <section className="landing">
+        <section className="landing guide-page">
           <div className="landing-inner landing-inner-wide">
             <h1 className="hero-title">使用說明</h1>
-            <p className="hero-lead">這裡整理健檢原因、各校參考規則與常見問題。要開始檢查，請回到首頁上傳或試玩範例。</p>
-            <LandingSections onSelectPlan={startCheckout} busy={busy || payBusy} showPlans={false} paymentsEnabled={paymentsEnabled} />
-            <p className="landing-back"><a href="/">回到首頁開始健檢</a></p>
+            <LandingSections onSelectPlan={startCheckout} busy={busy || payBusy} showPlans={false} paymentsEnabled={paymentsEnabled} guide />
           </div>
         </section>
       ) : null}

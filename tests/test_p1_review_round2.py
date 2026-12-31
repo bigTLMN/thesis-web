@@ -228,3 +228,44 @@ def test_spa_routes_react_pages_remain_in_app():
     assert '{!job && page === "pricing"' in src
     assert '{!job && page === "oral"' in src
     assert '{!job && page === "home"' in src
+
+
+def test_entering_job_clears_upload_hash_so_refresh_restores_job():
+    src = APP_JSX.read_text(encoding="utf-8")
+    effect = _boot_effect(src)
+    commit_body = _function_body(src, "commitJob")
+
+    assert 'hash.replace(/^#/, "") === "upload"' in effect or 'hash === "upload"' in effect
+    assert "skipRestoreForUpload" in effect
+
+    helper = ""
+    if "function clearUploadHash(" in src:
+        helper = _function_body(src, "clearUploadHash")
+    clearing = f"{commit_body}\n{helper}"
+    assert "replaceState" in clearing, "進入工作後須清掉 #upload，重新整理才能恢復文件"
+    assert "upload" in clearing
+    assert "next?.id" in commit_body or "next &&" in commit_body or "if (next" in commit_body
+
+
+def _hash_scroll_effect(src: str) -> str:
+    marker = "document.getElementById(hash)?.scrollIntoView"
+    start = src.find(marker)
+    assert start != -1, "找不到依網址 hash 捲動的效果"
+    effect_start = src.rfind("useEffect(() => {", 0, start)
+    assert effect_start != -1
+    effect_end = src.find("}, [", start)
+    assert effect_end != -1
+    close = src.find("]);", effect_end)
+    assert close != -1
+    return src[effect_start : close + 3]
+
+
+def test_hash_scroll_runs_on_initial_navigation_not_job_poll():
+    src = APP_JSX.read_text(encoding="utf-8")
+    effect = _hash_scroll_effect(src)
+    assert "scrollIntoView" in effect
+    assert "if (boot)" in effect
+    deps = effect[effect.rfind("}, [") + 4 : effect.rfind("]")]
+    dep_names = {item.strip() for item in deps.split(",") if item.strip()}
+    assert "boot" in dep_names
+    assert "job" not in dep_names, "工作輪詢更新 job 時不可再次捲回 #main-content"
