@@ -114,22 +114,137 @@ TERMS_HTML = _render(
     "說明論文格式健檢的服務範圍、使用限制與責任範圍。",
 )
 
-ABOUT_HTML = _render(
-    "關於本站",
-    """
-      <h1>關於本站</h1>
-      <p>「論文格式健檢」協助研究生檢查 Word 論文的常見格式，例如邊界、字型、字級、行距、標題與圖表編號。</p>
-      <h2>可以做什麼</h2>
-      <ul>
-        <li>上傳論文後查看問題清單，了解哪裡和所選規則不同。</li>
-        <li>先用範例論文試玩，不必立刻上傳自己的檔案。</li>
-        <li>查閱各校論文統計頁，作為文獻搜尋的起點。</li>
-      </ul>
-      <h2>不能取代什麼</h2>
-      <p>本站不是學校審查系統，也不保證通過口試或格式審查。最後仍請依指導教授與系所規定修改。</p>
-      <h2>資料來源</h2>
-      <p>論文統計頁整理自國家圖書館公開書目資料，僅提供書目資訊，不提供論文全文。</p>
-    """,
-    "/about",
-    "介紹論文格式健檢能協助檢查的 Word 論文格式項目，以及本站不能取代的事項。",
+_ABOUT_SVG_ATTRS = (
+    'xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" '
+    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"'
 )
+_ABOUT_BRAND_ICON = (
+    f'<svg class="brand-icon" {_ABOUT_SVG_ATTRS} width="20" height="20" viewBox="0 0 24 24">'
+    '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>'
+    '<path d="M14 2v4a2 2 0 0 0 2 2h4"/>'
+    "</svg>"
+)
+_ABOUT_FEATURE_ICONS = {
+    "check": (
+        f'<svg class="feature-icon" {_ABOUT_SVG_ATTRS} width="24" height="24" viewBox="0 0 24 24">'
+        '<path d="M9 11l3 3L22 4"/>'
+        '<path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>'
+        "</svg>"
+    ),
+    "play": (
+        f'<svg class="feature-icon" {_ABOUT_SVG_ATTRS} width="24" height="24" viewBox="0 0 24 24">'
+        '<polygon points="6 3 20 12 6 21 6 3"/>'
+        "</svg>"
+    ),
+    "library": (
+        f'<svg class="feature-icon" {_ABOUT_SVG_ATTRS} width="24" height="24" viewBox="0 0 24 24">'
+        '<path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/>'
+        "</svg>"
+    ),
+}
+
+_ABOUT_STYLE = """
+*, *::before, *::after { box-sizing: border-box; }
+html, body { max-width: 100%; overflow-x: hidden; }
+body { margin: 0; font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif; color: #334155; background: #fff; font-size: 16px; line-height: 1.6; }
+.skip-link { position: absolute; left: 16px; top: 8px; z-index: 40; display: inline-flex; align-items: center; min-height: 44px; padding: 8px 14px; background: #fff; color: #334155; border: 1px solid #cbd5e1; border-radius: 8px; text-decoration: none; transform: translateY(-160%); }
+.skip-link:focus, .skip-link:focus-visible { transform: none; outline: 2px solid #0F766E; outline-offset: 2px; }
+header.site-header, main, footer { max-width: 960px; margin: 0 auto; padding-left: 16px; padding-right: 16px; }
+header.site-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding-top: 8px; padding-bottom: 8px; }
+.brand { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; min-width: 44px; color: #0F766E; text-decoration: none; font-weight: 700; font-size: 16px; }
+.brand-icon { flex-shrink: 0; }
+.home-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 0 12px; color: #0F766E; text-decoration: none; font-weight: 600; border-radius: 8px; }
+.brand:focus-visible, .home-link:focus-visible, footer a:focus-visible, .feature-card:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
+main { padding-top: 8px; padding-bottom: 24px; }
+h1 { margin: 8px 0; font-size: 28px; line-height: 1.25; color: #0f172a; }
+.lead { margin: 0 0 20px; color: #334155; font-size: 16px; }
+.feature-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 0 0 28px; }
+.feature-card { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 12px; row-gap: 4px; align-items: start; min-height: 44px; padding: 16px; border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; color: inherit; text-decoration: none; }
+.feature-icon { grid-row: 1 / span 2; color: #0F766E; margin-top: 2px; }
+.feature-card h2 { margin: 0; font-size: 16px; line-height: 1.4; color: #0f172a; }
+.feature-card p { margin: 0; color: #334155; font-size: 16px; }
+.note h2 { margin: 0 0 8px; font-size: 18px; color: #0f172a; }
+.note p { margin: 0 0 20px; color: #334155; font-size: 16px; }
+footer { padding-top: 8px; padding-bottom: 40px; }
+footer nav { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+footer a { display: inline-flex; align-items: center; min-height: 44px; color: #0F766E; text-decoration: none; }
+@media (min-width: 768px) {
+  h1 { font-size: 32px; }
+  .feature-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+"""
+
+
+def _render_about() -> str:
+    canonical = "https://thesis.tmfdesk.com/about"
+    full_title = "關於本站｜論文格式健檢"
+    description = "介紹論文格式健檢能協助檢查的 Word 論文格式項目，以及本站不能取代的事項。"
+    return f"""<!doctype html>
+<html lang="zh-TW">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{full_title}</title>
+    <meta name="description" content="{description}" />
+    <link rel="canonical" href="{canonical}" />
+    <meta name="robots" content="noindex" />
+    <meta property="og:title" content="{full_title}" />
+    <meta property="og:description" content="{description}" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="{canonical}" />
+    <meta property="og:image" content="https://thesis.tmfdesk.com/og-image.png?v=2" />
+    <meta property="og:locale" content="zh_TW" />
+    <link rel="icon" href="/favicon.ico" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <meta name="theme-color" content="#122a4a" />
+    <style>{_ABOUT_STYLE}</style>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">跳至主要內容</a>
+    <header class="site-header">
+      <a class="brand" href="/">{_ABOUT_BRAND_ICON}<span>論文格式健檢</span></a>
+      <a class="home-link" href="/">回首頁</a>
+    </header>
+    <main id="main-content">
+      <h1>關於本站</h1>
+      <p class="lead">快速檢查論文格式，找出需要修改的地方。</p>
+      <section class="feature-grid" aria-label="本站功能">
+        <a class="feature-card" href="/#upload">
+          {_ABOUT_FEATURE_ICONS["check"]}
+          <h2>格式檢查</h2>
+          <p>查看需要修改的格式。</p>
+        </a>
+        <a class="feature-card" href="/#upload">
+          {_ABOUT_FEATURE_ICONS["play"]}
+          <h2>範例試用</h2>
+          <p>免上傳即可先試玩。</p>
+        </a>
+        <a class="feature-card" href="/schools/">
+          {_ABOUT_FEATURE_ICONS["library"]}
+          <h2>論文資料庫</h2>
+          <p>查閱各校論文統計。</p>
+        </a>
+      </section>
+      <section class="note">
+        <h2>使用限制</h2>
+        <p>本站不能取代學校審查，繳交前仍請依指導教授與系所規定自行核對。</p>
+        <h2>資料來源</h2>
+        <p>論文統計整理自國家圖書館公開書目，僅提供書目資訊，不提供論文全文。</p>
+      </section>
+    </main>
+    <footer>
+      <nav aria-label="頁尾導覽">
+        <a href="/about">關於本站</a>
+        <a href="/privacy">隱私權說明</a>
+        <a href="/terms">服務條款</a>
+        <a href="/schools/">論文資料庫</a>
+      </nav>
+    </footer>
+  </body>
+</html>
+"""
+
+
+ABOUT_HTML = _render_about()
