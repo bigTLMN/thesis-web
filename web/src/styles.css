@@ -3657,3 +3657,115 @@ input[type="file"] {
     padding: 16px;
   }
 }
+
+/* /oral Round 9：樣式僅作用於 .oral-page */
+.oral-file-label {
+  display: none;
+}
+
+.oral-page.landing {
+  padding: 16px 16px 40px;
+}
+
+.oral-page .landing-inner,
+.oral-page .landing-inner-wide {
+  align-items: stretch;
+  text-align: left;
+  width: min(720px, 100%);
+  min-width: 0;
+}
+
+.oral-page .hero-title {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  font-size: 28px;
+  text-align: left;
+}
+
+.oral-page .hero-title svg {
+  flex: 0 0 auto;
+  color: var(--brand-green-ink);
+}
+
+.oral-page .hero-lead {
+  max-width: none;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.oral-page .oral-panel {
+  width: 100%;
+  margin-top: 20px;
+}
+
+.oral-page .oral-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 16px;
+  background: var(--canvas);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-subtle);
+}
+
+.oral-page .oral-form .field-label,
+.oral-page .oral-file-label {
+  display: block;
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.oral-page .oral-form textarea {
+  min-height: 160px;
+  margin-bottom: 4px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--text-muted);
+  border-radius: var(--radius-md);
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.oral-page .oral-form textarea:focus {
+  padding: 11px 13px;
+}
+
+.oral-page .oral-form input[type="file"] {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1.5px dashed var(--text-muted);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+  font-size: 16px;
+}
+
+.oral-page .oral-file-row {
+  flex-direction: column;
+  align-items: stretch;
+  margin-top: 0;
+}
+
+.oral-page .oral-form > .btn-primary {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+@media (min-width: 769px) {
+  .oral-page.landing {
+    padding: 20px 24px 48px;
+  }
+
+  .oral-page .hero-title {
+    font-size: 36px;
+  }
+}
