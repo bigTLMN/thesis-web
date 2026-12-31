@@ -163,11 +163,16 @@ _SPA_ROUTE_META = {
         "canonical": "https://thesis.tmfdesk.com/oral",
     },
 }
-_GUIDE_HERO_LEAD = "這裡整理健檢原因、各校參考規則與常見問題。要開始檢查，請回到首頁上傳或試玩範例。"
+_GUIDE_HERO_LEAD = "只要 3 步驟，找出論文格式問題。上傳或試玩後，會依所選的參考格式規則健檢。這是參考規則，不是系所正式規定。"
 _GUIDE_STEPS = (
     ("先看問題", "上傳或試玩後，會依所選的參考格式規則健檢，列出格式差異。這是參考規則，不是系所正式規定。"),
     ("知道怎麼改", "每一項都會寫在哪一段，以及在 Word 裡的修改步驟。"),
     ("原檔不會被覆寫", "系統另外產生結果，你原本上傳的檔案會保留。"),
+)
+_GUIDE_FLOW_STEPS = (
+    ("選擇規則", "選擇學校或系所規則"),
+    ("上傳論文", "Word .docx，最大 25 MB"),
+    ("查看結果", "查看健康分數與修改建議"),
 )
 _LANDING_FAQ = (
     ("免費健檢包含哪些內容？", "上傳 .docx 後即可看到問題清單、健康分數與結構統計。免費方案不會提供修復檔下載。"),
@@ -353,24 +358,36 @@ def _spa_route_fallback_html(route: str) -> str:
             )
             for index, (name, text) in enumerate(_GUIDE_STEPS, start=1)
         )
+        flow = "".join(
+            (
+                '<article class="step">'
+                f'<div class="step-index">{index}</div>'
+                f"<h3>{html_lib.escape(name)}</h3>"
+                f"<p>{html_lib.escape(text)}</p>"
+                "</article>"
+            )
+            for index, (name, text) in enumerate(_GUIDE_FLOW_STEPS, start=1)
+        )
         faqs = "".join(
             (
-                '<article class="landing-faq-item">'
-                f"<h3>{html_lib.escape(question)}</h3>"
+                '<details class="landing-faq-item">'
+                f"<summary>{html_lib.escape(question)}</summary>"
                 f"<p>{html_lib.escape(answer)}</p>"
-                "</article>"
+                "</details>"
             )
             for question, answer in _LANDING_FAQ
         )
         return (
-            '<div class="app-shell"><section class="landing"><div class="landing-inner">'
+            '<div class="app-shell"><section class="landing guide-page"><div class="landing-inner">'
             '<h1 class="hero-title">使用說明</h1>'
             f'<p class="hero-lead">{html_lib.escape(_GUIDE_HERO_LEAD)}</p>'
+            f'<div class="steps">{flow}</div>'
             f'<div class="steps">{steps}</div>'
             '<section class="landing-block" aria-labelledby="landing-faq-title">'
             '<h2 id="landing-faq-title">常見問題</h2>'
             f'<div class="landing-faq-list">{faqs}</div>'
             "</section>"
+            '<p class="landing-more"><a href="/#upload">上傳論文，免費健檢</a></p>'
             f'<p class="landing-more">{_GUIDE_CTA}</p>'
             f"{_SPA_INTERNAL_LINKS}"
             "</div></section></div>"

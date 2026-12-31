@@ -1,3 +1,24 @@
+export const GUIDE_STEPS = [
+  {
+    id: "rule",
+    index: "①",
+    title: "選擇規則",
+    body: "選擇學校或系所規則",
+  },
+  {
+    id: "upload",
+    index: "②",
+    title: "上傳論文",
+    body: "Word .docx，最大 25 MB",
+  },
+  {
+    id: "result",
+    index: "③",
+    title: "查看結果",
+    body: "查看健康分數與修改建議",
+  },
+];
+
 export const LANDING_PAIN_POINTS = [
   {
     id: "deadline",
@@ -191,6 +212,7 @@ export const PAYMENT_COMING_SOON_NOTE =
   "目前尚未開放線上付款，付費方案即將開放；付款方式、發票開立與退款方式會在開放付款時於本站公告。免費健檢不受影響，可直接使用。";
 
 export const landingData = {
+  steps: GUIDE_STEPS,
   painPoints: LANDING_PAIN_POINTS,
   schools: LANDING_SCHOOLS,
   examples: LANDING_EXAMPLES,
