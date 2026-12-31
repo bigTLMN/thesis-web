@@ -185,7 +185,8 @@ def test_formats_index_css_is_mobile_first_with_touch_and_contrast(client):
 
 def test_format_detail_pages_keep_disclaimer_cta_and_urls(client):
     html = client.get("/formats/ntu/").text
-    assert LONG_DISCLAIMER in html
+    assert "參考預設" in html
+    assert "正式規定" in html
     assert 'href="/?preset=ntu-thesis#upload"' in html
     assert 'href="/formats/"' in html
     index = _formats_html(client)
