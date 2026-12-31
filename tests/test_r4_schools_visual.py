@@ -82,3 +82,53 @@ def test_schools_overview_rewrite_is_idempotent():
     assert once.count("免費論文健檢") >= 1
     assert once.count('class="rank-badge"') == 10
     assert once.count('rank-chevron"') == 10
+
+
+def test_schools_hidden_rows_and_list_items_stay_hidden_on_mobile(client):
+    html = _schools_html(client)
+    compact = html.replace(" ", "")
+    assert "tr[hidden],.schoolsli[hidden]{display:none!important;}" in compact
+
+
+def test_schools_rank_search_border_meets_contrast(client):
+    html = _schools_html(client)
+    assert "#school-rank-filter" in html
+    style = html[html.find("#school-rank-filter") :]
+    rule = style[: style.find("}")]
+    assert "#64748b" in rule
+    assert "#94a3b8" not in rule
+
+
+def test_schools_mobile_rank_chevron_clicks_through_to_school_link(client):
+    html = _schools_html(client)
+    tables = TABLE_RE.findall(html)
+    ranking = tables[0]
+    rows = re.findall(r"<tr\b[^>]*>.*?</tr>", ranking, flags=re.I | re.S)
+    data_rows = [row for row in rows if "<td" in row.lower()]
+    assert data_rows
+    chevron_in_link = all(
+        re.search(r"<a\b[^>]*>[^<]*<svg\b[^>]*rank-chevron", row, flags=re.I | re.S) for row in data_rows
+    )
+    compact = html.replace(" ", "")
+    stretched_link = (
+        "school-rank-table" in compact
+        and "a::after" in compact
+        and "position:absolute" in compact
+        and "inset:0" in compact
+    )
+    assert chevron_in_link or stretched_link
+
+
+def test_schools_search_aliases_and_empty_state_scope(client):
+    html = _schools_html(client)
+    script = html[html.find("p2-schools-js") :]
+    alias_match = re.search(r"var ALIAS=\{([^}]+)\}", script)
+    assert alias_match is not None
+    alias_src = alias_match.group(1)
+    assert "'臺大'" in alias_src
+    assert "'臺科大'" in alias_src
+    assert "'台大'" not in alias_src
+    assert "'台科大'" not in alias_src
+    assert "論文數較多的學校" in script
+    assert "全部學校" in script
+    assert "完整校名" in script
