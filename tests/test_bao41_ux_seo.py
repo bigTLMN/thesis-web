@@ -203,3 +203,12 @@ def test_guide_faq_focus_outline_meets_contrast_on_white():
     joined = "\n".join(bodies)
     assert "#0d6e4a" in joined or "var(--brand-green-ink)" in joined
     assert "var(--brand-green)" not in joined.replace("var(--brand-green-ink)", "")
+
+
+def test_guide_cta_focus_outline_meets_contrast_on_white():
+    css = _css_outside_media_queries(STYLES.read_text(encoding="utf-8"))
+    bodies = _selector_rule_bodies(css, ".guide-page .guide-cta .btn:focus-visible")
+    assert bodies, ".guide-page .guide-cta .btn:focus-visible"
+    joined = "\n".join(bodies)
+    assert "#0d6e4a" in joined or "var(--brand-green-ink)" in joined
+    assert "var(--brand-green)" not in joined.replace("var(--brand-green-ink)", "")

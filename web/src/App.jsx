@@ -424,7 +424,7 @@ export default function App() {
       document.getElementById(hash)?.scrollIntoView({ behavior: "smooth", block: "start" });
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [boot, job, page]);
+  }, [boot]);
 
   useEffect(() => {
     if (!job || !job.id || (job.status !== "ready" && job.status !== "fixed")) return;

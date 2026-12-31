@@ -3179,6 +3179,11 @@ input[type="file"] {
   box-sizing: border-box;
 }
 
+.guide-page .guide-cta .btn:focus-visible {
+  outline: 2px solid #0d6e4a;
+  outline-offset: 2px;
+}
+
 .guide-page .guide-cta-primary {
   min-height: 52px;
   height: 52px;
