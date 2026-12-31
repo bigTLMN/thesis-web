@@ -40,10 +40,10 @@ assert {item[1] for item in FORMAT_SCHOOLS} == set(SCHOOL_PRESET_BY_NAME.values(
 assert {item[2] for item in FORMAT_SCHOOLS} == set(SCHOOL_PRESET_BY_NAME)
 
 REFERENCE_NOTE = (
-    "本頁列出的是本站內建的「參考預設」檢查設定，並非學校或系所的正式規定；"
-    "各系所可能另有要求，送交前請以你的系所最新公告的論文格式規範為準。"
+    "本頁為本站參考預設，並非系所正式規定；送交前以系所最新公告為準。"
 )
 INDEX_NOTE = "本頁為本站參考預設，並非系所正式規定；送交前以系所公告為準。"
+DETAIL_LEAD = "查看參考預設，一鍵帶入後開始健檢。"
 _INDEX_SVG_ATTRS = (
     'xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" '
     'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" '
@@ -65,6 +65,48 @@ _INDEX_ICONS = {
     "line-spacing": (
         f'<svg class="lucide lucide-align-justify fmt-chip-icon" {_INDEX_SVG_ATTRS}>'
         '<path d="M3 12h18"/><path d="M3 18h18"/><path d="M3 6h18"/>'
+        "</svg>"
+    ),
+}
+_DETAIL_ICONS = {
+    "paper": (
+        f'<svg class="lucide lucide-file fmt-spec-icon" {_INDEX_SVG_ATTRS}>'
+        '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>'
+        '<path d="M14 2v4a2 2 0 0 0 2 2h4"/>'
+        "</svg>"
+    ),
+    "margins": (
+        f'<svg class="lucide lucide-scan fmt-spec-icon" {_INDEX_SVG_ATTRS}>'
+        '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/>'
+        '<path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/>'
+        "</svg>"
+    ),
+    "fonts": (
+        f'<svg class="lucide lucide-type fmt-spec-icon" {_INDEX_SVG_ATTRS}>'
+        '<polyline points="4 7 4 4 20 4 20 7"/><line x1="9" x2="15" y1="20" y2="20"/>'
+        '<line x1="12" x2="12" y1="4" y2="20"/>'
+        "</svg>"
+    ),
+    "body-size": (
+        f'<svg class="lucide lucide-a-large-small fmt-spec-icon" {_INDEX_SVG_ATTRS}>'
+        '<path d="M21 14h-5"/><path d="M16 16v-3.5a2.5 2.5 0 0 1 5 0V16"/>'
+        '<path d="M4.5 13h6"/><path d="m3 16 4.5-9 4.5 9"/>'
+        "</svg>"
+    ),
+    "line-spacing": (
+        f'<svg class="lucide lucide-align-justify fmt-spec-icon" {_INDEX_SVG_ATTRS}>'
+        '<path d="M3 12h18"/><path d="M3 18h18"/><path d="M3 6h18"/>'
+        "</svg>"
+    ),
+    "headings": (
+        f'<svg class="lucide lucide-heading fmt-spec-icon" {_INDEX_SVG_ATTRS}>'
+        '<path d="M6 12h12"/><path d="M6 20V4"/><path d="M18 20V4"/>'
+        "</svg>"
+    ),
+    "page-numbers": (
+        f'<svg class="lucide lucide-hash fmt-spec-icon" {_INDEX_SVG_ATTRS}>'
+        '<line x1="4" x2="20" y1="9" y2="9"/><line x1="4" x2="20" y1="15" y2="15"/>'
+        '<line x1="10" x2="8" y1="3" y2="21"/><line x1="16" x2="14" y1="3" y2="21"/>'
         "</svg>"
     ),
 }
@@ -94,11 +136,20 @@ def _json_ld(data: Any) -> str:
 _STYLE = (
     "<style>"
     ".fmt-cta{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:16px 0}"
-    ".fmt-cta .btn{font-size:1.05rem}"
-    ".fmt-cta .fmt-secondary{font-weight:600}"
+    ".fmt-cta .btn{display:inline-flex;align-items:center;justify-content:center;"
+    "min-height:44px;font-size:1.05rem;box-sizing:border-box}"
+    ".fmt-cta .fmt-secondary{font-weight:600;min-height:44px}"
     ".fmt-note{background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:8px 12px;"
     "margin:0 0 12px;color:#7c2d12;font-size:.92rem;line-height:1.45}"
-    ".fmt-desc{overflow-wrap:anywhere}"
+    ".fmt-desc{overflow-wrap:anywhere;margin:0 0 10px;color:#3e4c59;font-size:.9rem;line-height:1.4}"
+    ".fmt-spec{width:100%;border-collapse:collapse}"
+    ".fmt-spec th,.fmt-spec td{padding:10px 8px;border-bottom:1px solid var(--line);"
+    "text-align:left;vertical-align:middle;overflow-wrap:anywhere}"
+    ".fmt-spec thead th{background:#e8f0fa;color:#1f2933}"
+    ".fmt-spec tbody th{display:flex;align-items:center;gap:8px;background:transparent;"
+    "color:#1f2933;font-weight:600}"
+    ".fmt-spec td{color:#1f2933;font-weight:600}"
+    ".fmt-spec-icon{flex-shrink:0;color:#1d4e89}"
     ".fmt-links{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:wrap;gap:8px 14px}"
     ".fmt-links a{overflow-wrap:anywhere}"
     ".fmt-faq dt{font-weight:700;margin-top:10px}.fmt-faq dd{margin:4px 0 0}"
@@ -133,6 +184,14 @@ _STYLE = (
     "{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px}"
     ".fmt-grid a.fmt-card{display:flex;flex-direction:column;align-items:stretch;"
     "justify-content:flex-start;width:100%;min-height:44px;min-width:44px}"
+    ".fmt-cta .btn{width:100%}"
+    ".fmt-spec thead{position:absolute;width:1px;height:1px;padding:0;margin:-1px;"
+    "overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}"
+    ".fmt-spec,.fmt-spec tbody,.fmt-spec tr,.fmt-spec td{display:block;width:100%}"
+    ".fmt-spec tr{padding:10px 0;border-bottom:1px solid var(--line)}"
+    ".fmt-spec th,.fmt-spec td{border:0;padding:2px 0}"
+    ".fmt-spec tbody th{display:flex;align-items:center;gap:8px}"
+    ".fmt-spec td{padding-left:28px;font-weight:700;box-sizing:border-box}"
     "}"
     "</style>"
 )
@@ -310,7 +369,8 @@ def render_format_page(slug: str) -> str | None:
 
     cta_href = preset_href(preset_id)
     spec_rows = "".join(
-        f'<tr data-spec="{esc(key)}"><th scope="row">{esc(name)}</th><td>{esc(value)}</td></tr>'
+        f'<tr data-spec="{esc(key)}"><th scope="row">{_DETAIL_ICONS.get(key, "")}{esc(name)}</th>'
+        f"<td>{esc(value)}</td></tr>"
         for key, name, value in rows
     )
     faq_html = "".join(f"<dt>{esc(q)}</dt><dd>{esc(a)}</dd>" for q, a in faq)
@@ -320,8 +380,7 @@ def render_format_page(slug: str) -> str | None:
         _breadcrumb_html([("首頁", "/"), ("各校論文格式檢查", FORMATS_INDEX_PATH), (school, None)])
         + '<main id="main-content">\n'
         + f"<h1>{esc(school)}論文格式檢查</h1>\n"
-        + f'<p class="lead">依本站「{esc(label)}」整理{esc(school)}碩博士論文常見的紙張、邊界、字體、行距與標題設定，'
-        "並可一鍵帶入參考預設，免費上傳 Word 論文自我健檢。</p>\n"
+        + f'<p class="lead">{esc(DETAIL_LEAD)}</p>\n'
         + '<div class="fmt-cta">'
         + f'<a class="btn" data-preset-apply="{esc(preset_id)}" data-track-cta="{esc(slug)}" '
         + f'data-preset="{esc(preset_id)}" href="{esc(cta_href)}">用{esc(school)}參考預設開始健檢</a>'
@@ -331,7 +390,8 @@ def render_format_page(slug: str) -> str | None:
         + f'<section id="format-preset" data-preset="{esc(preset_id)}" aria-labelledby="format-preset-title">'
         + f'<h2 id="format-preset-title">{esc(school)}論文格式參考預設</h2>'
         + desc_html
-        + '<div class="tablewrap"><table><thead><tr><th scope="col">項目</th><th scope="col">參考預設設定</th></tr></thead>'
+        + '<div class="tablewrap"><table class="fmt-spec"><thead><tr><th scope="col">項目</th>'
+        + '<th scope="col">參考預設設定</th></tr></thead>'
         + f"<tbody>{spec_rows}</tbody></table></div>"
         + '<div class="fmt-cta">'
         + f'<a class="btn" data-preset-apply="{esc(preset_id)}" data-track-cta="{esc(slug)}" '

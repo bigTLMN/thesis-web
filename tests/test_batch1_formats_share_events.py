@@ -102,7 +102,11 @@ def test_format_landing_page_seo_and_rules(client, slug):
 
     # 規格逐項等於 profiles/*.json 既有預設（不另外編造規則）。
     for key, label, value in preset_spec_rows(profile):
-        row = re.search(rf'<tr data-spec="{key}"><th scope="row">{re.escape(label)}</th><td>(.*?)</td></tr>', html)
+        row = re.search(
+            rf'<tr data-spec="{key}"><th scope="row">(?:<svg\b.*?</svg>)?{re.escape(label)}</th><td>(.*?)</td></tr>',
+            html,
+            flags=re.S,
+        )
         assert row, key
         assert row.group(1) == value.replace("&", "&amp;")
     if profile.get("description"):
