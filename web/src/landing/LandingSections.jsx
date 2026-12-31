@@ -51,6 +51,50 @@ function IconCheck() {
   );
 }
 
+function IconDocWrench() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M7 3.8h6.2L17.4 8v4.2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M13.1 3.9V8h4.1" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M7 3.8c-.7 0-1.2.5-1.2 1.2v14c0 .7.5 1.2 1.2 1.2h4.4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M14.2 14.1a2.3 2.3 0 0 1 3.2 3.2l2.4 2.4-1.3 1.3-2.4-2.4a2.3 2.3 0 0 1-3.2-3.2l1.1 1.1 1.3-1.3-1.1-1.1Z" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function IconInfinity() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M18.178 8c5.096 0 5.096 8 0 8-5.095 0-7.133-8-12.739-8-4.585 0-4.585 8 0 8 5.606 0 7.644-8 12.74-8Z" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function IconLock() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <rect x="3.2" y="7.1" width="9.6" height="6.4" rx="1.4" stroke="currentColor" strokeWidth="1.4" />
+      <path d="M5.3 7.1V5.4a2.7 2.7 0 0 1 5.4 0v1.7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function IconInfo() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <circle cx="8" cy="8" r="6.2" stroke="currentColor" strokeWidth="1.4" />
+      <path d="M8 7.2v4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+      <circle cx="8" cy="5.1" r="0.8" fill="currentColor" />
+    </svg>
+  );
+}
+
+const PLAN_TITLE_ICONS = {
+  search: IconDocSearch,
+  wrench: IconDocWrench,
+  infinity: IconInfinity,
+};
+
 function IconCircleX() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -243,6 +287,7 @@ export default function LandingSections({
   showPlans = true,
   paymentsEnabled = false,
   guide = false,
+  pricingPage = false,
 }) {
   return (
     <div className="landing-sections">
@@ -278,24 +323,76 @@ export default function LandingSections({
 
       {showPlans ? (
       <section className="landing-block" id="landing-plans" aria-labelledby="landing-plan-title">
-        <h2 id="landing-plan-title">價格方案</h2>
-        <p className="landing-block-lead">免費健檢可先看問題清單；需要一鍵修復與下載時再解鎖。</p>
-        {paymentsEnabled ? null : <p className="landing-block-lead">{PAYMENT_COMING_SOON_NOTE}</p>}
+        {pricingPage ? (
+          <>
+            <h2 id="landing-plan-title" className="pricing-plans-title">價格方案</h2>
+            {paymentsEnabled ? null : (
+              <p className="pricing-status-note">
+                <IconInfo />
+                目前免費健檢開放中，付費方案即將推出。
+              </p>
+            )}
+          </>
+        ) : (
+          <>
+            <h2 id="landing-plan-title">價格方案</h2>
+            <p className="landing-block-lead">免費健檢可先看問題清單；需要一鍵修復與下載時再解鎖。</p>
+            {paymentsEnabled ? null : <p className="landing-block-lead">{PAYMENT_COMING_SOON_NOTE}</p>}
+          </>
+        )}
         <div className="landing-plan-grid">
           {landingData.plans.map((plan) => {
             const paidLocked = Boolean(plan.planId) && !paymentsEnabled;
+            const TitleIcon = PLAN_TITLE_ICONS[plan.icon] || IconDocSearch;
+            if (!pricingPage) {
+              return (
+                <article key={plan.id} className={`landing-plan-card ${plan.planId ? "is-paid" : ""}`}>
+                  <h3>{plan.name}</h3>
+                  <p className="landing-plan-price">{plan.priceLabel}</p>
+                  <p>{plan.summary}</p>
+                  <ul>
+                    {plan.features.map((feature) => (
+                      <li key={feature}>{feature}</li>
+                    ))}
+                  </ul>
+                  <button
+                    className={plan.planId ? "btn btn-primary" : "btn btn-secondary"}
+                    type="button"
+                    disabled={Boolean(busy) || paidLocked}
+                    onClick={() => {
+                      if (paidLocked) return;
+                      onSelectPlan?.(plan);
+                    }}
+                  >
+                    {paidLocked ? "即將開放" : plan.cta}
+                  </button>
+                </article>
+              );
+            }
             return (
-              <article key={plan.id} className={`landing-plan-card ${plan.planId ? "is-paid" : ""}`}>
+              <article
+                key={plan.id}
+                className={`landing-plan-card ${plan.planId ? "is-paid" : "is-free"} ${paidLocked ? "is-locked" : ""}`}
+              >
+                <div className="landing-plan-head">
+                  <span className="landing-plan-icon">
+                    <TitleIcon />
+                  </span>
+                  {plan.planId ? null : <span className="landing-plan-badge">可立即使用</span>}
+                </div>
                 <h3>{plan.name}</h3>
                 <p className="landing-plan-price">{plan.priceLabel}</p>
-                <p>{plan.summary}</p>
-                <ul>
-                  {plan.features.map((feature) => (
-                    <li key={feature}>{feature}</li>
+                <p className="landing-plan-scope">{plan.scope}</p>
+                <ul className="landing-plan-features">
+                  {(plan.compare || []).map((item) => (
+                    <li key={item.id} className={item.included ? "is-included" : "is-excluded"}>
+                      {item.included ? <IconCheck /> : <IconLock />}
+                      <span>{item.included ? item.label : `${item.label}（不包含）`}</span>
+                    </li>
                   ))}
                 </ul>
                 <button
-                  className={plan.planId ? "btn btn-primary" : "btn btn-secondary"}
+                  className={plan.planId ? "btn btn-primary" : "btn btn-accent landing-plan-cta-free"}
                   type="button"
                   disabled={Boolean(busy) || paidLocked}
                   onClick={() => {
@@ -303,12 +400,27 @@ export default function LandingSections({
                     onSelectPlan?.(plan);
                   }}
                 >
-                  {paidLocked ? "即將開放" : plan.cta}
+                  {paidLocked ? (
+                    <>
+                      <IconLock />
+                      即將開放
+                    </>
+                  ) : plan.planId ? (
+                    plan.cta
+                  ) : (
+                    <>
+                      <IconUploadDoc />
+                      開始免費健檢
+                    </>
+                  )}
                 </button>
               </article>
             );
           })}
         </div>
+        {pricingPage && !paymentsEnabled ? (
+          <p className="pricing-pay-note">{PAYMENT_COMING_SOON_NOTE}</p>
+        ) : null}
       </section>
       ) : null}
     </div>

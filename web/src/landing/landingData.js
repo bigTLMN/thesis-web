@@ -174,7 +174,14 @@ export const LANDING_PLANS = [
     priceLabel: "NT$0",
     priceTwd: 0,
     summary: "上傳後即可查看問題清單與健康分數。",
+    scope: "免費檢查格式",
+    icon: "search",
     features: ["格式問題清單", "健康分數與統計", "修復檔下載鎖定"],
+    compare: [
+      { id: "issues", label: "格式問題與健康分數", included: true },
+      { id: "autofix", label: "一鍵自動修復", included: false },
+      { id: "download", label: "修復檔下載", included: false },
+    ],
     cta: "開始免費健檢",
   },
   {
@@ -184,7 +191,14 @@ export const LANDING_PLANS = [
     priceLabel: "NT$149",
     priceTwd: 149,
     summary: "解鎖單一文件的一鍵修復與修復檔下載。",
+    scope: "單一文件",
+    icon: "wrench",
     features: ["綁定目前這份文件", "一鍵自動修復", "下載修好的 .docx"],
+    compare: [
+      { id: "issues", label: "格式問題與健康分數", included: true },
+      { id: "autofix", label: "一鍵自動修復", included: true },
+      { id: "download", label: "修復檔下載", included: true },
+    ],
     cta: "選擇單次修復",
   },
   {
@@ -194,7 +208,15 @@ export const LANDING_PLANS = [
     priceLabel: "NT$399",
     priceTwd: 399,
     summary: "有效期間內可無限次一鍵修復並下載修復檔。",
+    scope: "有效期間不限文件",
+    icon: "infinity",
     features: ["期間內不限文件次數", "一鍵自動修復", "口試 15 題完整內容"],
+    compare: [
+      { id: "issues", label: "格式問題與健康分數", included: true },
+      { id: "autofix", label: "一鍵自動修復", included: true },
+      { id: "download", label: "修復檔下載", included: true },
+      { id: "oral", label: "口試 15 題完整內容", included: true },
+    ],
     cta: "選擇論文季方案",
   },
 ];

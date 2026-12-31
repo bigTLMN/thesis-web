@@ -1766,16 +1766,12 @@ export default function App() {
       ) : null}
 
       {!job && page === "pricing" ? (
-        <section className="landing">
+        <section className="landing pricing-page">
           <div className="landing-inner landing-inner-wide">
             <h1 className="hero-title">價格與訂單</h1>
-            {paymentsEnabled ? (
-              <p className="hero-lead">免費健檢可先看問題清單。若之後開放修復下載，會在這個頁面顯示方案。</p>
-            ) : (
-              <p className="hero-lead">{paymentsMessage || "目前尚未開放付款"}。你仍可免費健檢與試玩範例論文。</p>
-            )}
+            <p className="hero-lead">免費查看格式問題，付費一鍵修復並下載。</p>
             {errorBanner}
-            <LandingSections onSelectPlan={startCheckout} busy={busy || payBusy} showIntro={false} paymentsEnabled={paymentsEnabled} />
+            <LandingSections onSelectPlan={startCheckout} busy={busy || payBusy} showIntro={false} paymentsEnabled={paymentsEnabled} pricingPage />
             <OrdersPanel orders={orders} job={job} payBusy={payBusy} onBindOrder={bindUnfulfilledOrder} />
             <PricingInquiryForm />
             {paymentsEnabled && pendingOrder && (pendingOrder.provider === "mock" || billingProvider === "mock") ? (
