@@ -1,23 +1,111 @@
 from __future__ import annotations
 
-_PAGE_STYLE = """
-body { margin: 0; font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif; color: #0a0a0a; background: #fff; line-height: 1.7; }
-header, main, footer { max-width: 760px; margin: 0 auto; padding: 0 20px; }
-header { padding-top: 28px; }
-nav { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0 24px; }
-nav a, header p a { color: #0a0a0a; display: inline-flex; align-items: center; min-height: 44px; }
-.skip-link { position: absolute; left: 12px; top: -48px; z-index: 40; display: inline-flex; align-items: center; min-height: 44px; padding: 8px 14px; background: #fff; color: #0a0a0a; border: 1px solid #e5e5e5; border-radius: 8px; text-decoration: none; }
-.skip-link:focus, .skip-link:focus-visible { top: 12px; }
-h1 { font-size: 32px; line-height: 1.25; }
-h2 { font-size: 20px; margin-top: 28px; }
-p, li { color: #3a3a3c; }
-footer { padding: 32px 20px 48px; color: #5a5a5c; font-size: 14px; }
+_TERMS_SVG_ATTRS = (
+    'xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" '
+    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"'
+)
+_TERMS_HEADING_ICONS = {
+    "terms": (
+        f'<svg class="heading-icon" {_TERMS_SVG_ATTRS} width="22" height="22" viewBox="0 0 24 24">'
+        '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/>'
+        '<path d="M14 3v5h5"/>'
+        '<path d="M9 13h6"/>'
+        '<path d="M9 17h4"/>'
+        "</svg>"
+    ),
+    "service": (
+        f'<svg class="heading-icon" {_TERMS_SVG_ATTRS} width="22" height="22" viewBox="0 0 24 24">'
+        '<path d="M9 11l3 3L22 4"/>'
+        '<path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>'
+        "</svg>"
+    ),
+    "limits": (
+        f'<svg class="heading-icon" {_TERMS_SVG_ATTRS} width="22" height="22" viewBox="0 0 24 24">'
+        '<path d="M12 3 5 6v6c0 4.2 2.8 7.4 7 8.5 4.2-1.1 7-4.3 7-8.5V6l-7-3Z"/>'
+        '<path d="M12 8v4"/>'
+        '<path d="M12 16h.01"/>'
+        "</svg>"
+    ),
+    "liability": (
+        f'<svg class="heading-icon" {_TERMS_SVG_ATTRS} width="22" height="22" viewBox="0 0 24 24">'
+        '<path d="M12 3v18"/>'
+        '<path d="M5 7h14"/>'
+        '<path d="m5 7-3 7h6L5 7Z"/>'
+        '<path d="m19 7-3 7h6l-3-7Z"/>'
+        "</svg>"
+    ),
+    "updates": (
+        f'<svg class="heading-icon" {_TERMS_SVG_ATTRS} width="22" height="22" viewBox="0 0 24 24">'
+        '<path d="M21 12a9 9 0 1 1-2.6-6.4"/>'
+        '<path d="M21 3v6h-6"/>'
+        "</svg>"
+    ),
+}
+
+_TERMS_STYLE = """
+*, *::before, *::after { box-sizing: border-box; }
+html, body { max-width: 100%; overflow-x: hidden; }
+body { margin: 0; font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif; color: #0a0a0a; background: #fff; font-size: 16px; line-height: 1.7; }
+header, main, footer { max-width: 760px; margin: 0 auto; padding-left: 16px; padding-right: 16px; }
+header { padding-top: 8px; padding-bottom: 0; border: 0; }
+header p { margin: 0; }
+nav { display: flex; flex-wrap: wrap; gap: 0 8px; margin: 0 0 4px; }
+nav a, header p a { color: #0a0a0a; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 0 4px; }
+nav a[aria-current="page"] { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.skip-link { position: absolute; left: 16px; top: 8px; z-index: 40; display: inline-flex; align-items: center; min-height: 44px; padding: 8px 14px; background: #fff; color: #0a0a0a; border: 1px solid #e5e5e5; border-radius: 8px; text-decoration: none; transform: translateY(-160%); }
+.skip-link:focus, .skip-link:focus-visible { transform: none; outline: 2px solid #0a0a0a; outline-offset: 2px; }
+nav a:focus-visible, header p a:focus-visible { outline: 2px solid #0a0a0a; outline-offset: 2px; }
+main { padding-top: 4px; padding-bottom: 16px; }
+h1, h2 { display: flex; align-items: center; gap: 8px; color: #0a0a0a; }
+h1 { margin: 4px 0 8px; font-size: 28px; line-height: 1.25; }
+.heading-icon { flex: 0 0 auto; color: #0f766e; }
+.lead { margin: 0 0 8px; color: #3a3a3c; font-size: 16px; }
+section.legal-block { padding-top: 16px; border-top: 1px solid #e5e5e5; }
+h2 { margin: 0 0 8px; font-size: 18px; line-height: 1.4; }
+p, li { color: #3a3a3c; font-size: 16px; }
+main ul { margin: 0; padding-left: 1.2em; }
+main li + li { margin-top: 6px; }
+footer { padding-top: 16px; padding-bottom: 40px; color: #5a5a5c; font-size: 14px; }
+@media (min-width: 768px) {
+  header, main, footer { padding-left: 20px; padding-right: 20px; }
+  h1 { font-size: 32px; }
+}
 """
 
 
-def _render(title: str, body: str, path: str, description: str) -> str:
-    canonical = f"https://thesis.tmfdesk.com{path}"
-    full_title = f"{title}｜論文格式健檢"
+def _render_terms() -> str:
+    canonical = "https://thesis.tmfdesk.com/terms"
+    full_title = "服務條款｜論文格式健檢"
+    description = "說明論文格式健檢的服務範圍、使用限制與責任範圍。"
+    icons = _TERMS_HEADING_ICONS
+    body = f"""
+      <h1>{icons["terms"]}服務條款</h1>
+      <p class="lead">使用本站即表示你了解以下說明。本站協助檢查碩博士論文的常見格式，但不能取代學校或系所的正式規定。</p>
+      <section class="legal-block">
+        <h2>{icons["service"]}服務內容</h2>
+        <ul>
+          <li>你可以上傳 Word 檔，查看格式檢查結果。</li>
+          <li>系統可能提供保守的自動修復建議；無法安全處理的項目會改列為需手動確認。</li>
+          <li>各校規則是參考預設，請再對照自己系所的最新規定。</li>
+        </ul>
+      </section>
+      <section class="legal-block">
+        <h2>{icons["limits"]}使用限制</h2>
+        <ul>
+          <li>請只上傳你有權使用的檔案。</li>
+          <li>請勿利用本站干擾服務、嘗試未經授權的存取，或上傳惡意檔案。</li>
+          <li>自動檢查可能漏判或誤判，繳交前仍需自行用 Word 核對。</li>
+        </ul>
+      </section>
+      <section class="legal-block">
+        <h2>{icons["liability"]}責任範圍</h2>
+        <p>本站依現況提供服務。因格式差異、學校規定更新或個人操作造成的繳交結果，需由使用者自行確認。</p>
+      </section>
+      <section class="legal-block">
+        <h2>{icons["updates"]}條款更新</h2>
+        <p>本站可能更新本頁說明。更新後繼續使用，即表示你了解新的內容。</p>
+      </section>
+    """
     return f"""<!doctype html>
 <html lang="zh-Hant">
   <head>
@@ -38,17 +126,17 @@ def _render(title: str, body: str, path: str, description: str) -> str:
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
     <meta name="theme-color" content="#122a4a" />
-    <style>{_PAGE_STYLE}</style>
+    <style>{_TERMS_STYLE}</style>
   </head>
   <body>
     <a class="skip-link" href="#main-content">跳至主要內容</a>
     <header>
       <p><a href="/">論文格式健檢</a></p>
-      <nav aria-label="頁尾導覽">
+      <nav aria-label="主要導覽">
         <a href="/">回首頁</a>
         <a href="/about">關於本站</a>
         <a href="/privacy">隱私權說明</a>
-        <a href="/terms">服務條款</a>
+        <a href="/terms" aria-current="page">服務條款</a>
         <a href="/schools/">論文資料庫</a>
       </nav>
     </header>
@@ -63,31 +151,7 @@ def _render(title: str, body: str, path: str, description: str) -> str:
 """
 
 
-TERMS_HTML = _render(
-    "服務條款",
-    """
-      <h1>服務條款</h1>
-      <p>使用本站即表示你了解以下說明。本站協助檢查碩博士論文的常見格式，但不能取代學校或系所的正式規定。</p>
-      <h2>服務內容</h2>
-      <ul>
-        <li>你可以上傳 Word 檔，查看格式檢查結果。</li>
-        <li>系統可能提供保守的自動修復建議；無法安全處理的項目會改列為需手動確認。</li>
-        <li>各校規則是參考預設，請再對照自己系所的最新規定。</li>
-      </ul>
-      <h2>使用限制</h2>
-      <ul>
-        <li>請只上傳你有權使用的檔案。</li>
-        <li>請勿利用本站干擾服務、嘗試未經授權的存取，或上傳惡意檔案。</li>
-        <li>自動檢查可能漏判或誤判，繳交前仍需自行用 Word 核對。</li>
-      </ul>
-      <h2>責任範圍</h2>
-      <p>本站依現況提供服務。因格式差異、學校規定更新或個人操作造成的繳交結果，需由使用者自行確認。</p>
-      <h2>條款更新</h2>
-      <p>本站可能更新本頁說明。更新後繼續使用，即表示你了解新的內容。</p>
-    """,
-    "/terms",
-    "說明論文格式健檢的服務範圍、使用限制與責任範圍。",
-)
+TERMS_HTML = _render_terms()
 
 _ABOUT_SVG_ATTRS = (
     'xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" '
