@@ -1978,6 +1978,150 @@ def _inject_product_internal_links(html: str) -> str:
 
 _MAIN_OPEN_RE = re.compile(r"<main\b[^>]*>", re.I)
 _SECTION_OPEN_RE = re.compile(r"<section\b", re.I)
+_SCHOOL_DETAIL_STYLE_ID = "r5-school-detail-visual"
+_SCHOOL_HERO_LEAD_RE = re.compile(r"(<h1\b[^>]*>.*?</h1>\s*)<p class=\"lead(?:\s[^\"]*)?\">.*?</p>", re.I | re.S)
+_SCHOOL_DETAIL_STAT_RE = re.compile(
+    r'<div class="stat">(?:<svg\b[^>]*>.*?</svg>)?<div class="n">(.*?)</div><div class="l">(.*?)</div></div>',
+    re.I | re.S,
+)
+_SCHOOL_DETAIL_KPI_ICONS = (
+    (
+        "論文總數",
+        f'<svg class="lucide lucide-file-text kpi-icon" {_LUCIDE_SVG_ATTRS}>'
+        '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>'
+        '<path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>'
+        "</svg>",
+    ),
+    (
+        "碩士",
+        f'<svg class="lucide lucide-graduation-cap kpi-icon" {_LUCIDE_SVG_ATTRS}>'
+        '<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/>'
+        '<path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>'
+        "</svg>",
+    ),
+    (
+        "博士",
+        f'<svg class="lucide lucide-award kpi-icon" {_LUCIDE_SVG_ATTRS}>'
+        '<path d="m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526"/>'
+        '<circle cx="12" cy="8" r="6"/>'
+        "</svg>",
+    ),
+    (
+        "系所",
+        f'<svg class="lucide lucide-library kpi-icon" {_LUCIDE_SVG_ATTRS}>'
+        '<path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/>'
+        "</svg>",
+    ),
+)
+_SCHOOL_DETAIL_CSS = """
+<style id="r5-school-detail-visual">
+html,body{max-width:100%;overflow-x:hidden}
+body.school-detail .wrap{padding:0 16px}
+body.school-detail header.site{padding:6px 0}
+body.school-detail nav.bc{margin:4px 0 0}
+body.school-detail h1{font-size:1.15rem;line-height:1.28;margin:4px 0 2px;overflow-wrap:anywhere}
+body.school-detail .lead{margin:0 0 8px;color:#3e4c59;font-size:.9rem;line-height:1.45}
+body.school-detail .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
+body.school-detail .stat{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;column-gap:8px;align-items:center;padding:8px 10px;min-width:0}
+body.school-detail .stat .kpi-icon{grid-row:1 / span 2;color:#1d4e89;flex-shrink:0}
+body.school-detail .stat .n{font-size:1.15rem;line-height:1.15}
+body.school-detail .stat .l{font-size:.8rem;color:#3e4c59;line-height:1.25}
+body.school-detail section{padding:12px;margin:10px 0;min-width:0}
+body.school-detail .cols{grid-template-columns:minmax(0,1fr);gap:10px}
+body.school-detail table{max-width:100%}
+@media (min-width:641px){
+body.school-detail h1{font-size:1.7rem;margin:12px 0 8px}
+body.school-detail .stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}
+body.school-detail .stat .n{font-size:1.6rem}
+body.school-detail .cols{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+}
+</style>
+""".strip()
+
+
+def _ensure_school_detail_body_class(html: str) -> str:
+    body_match = _BODY_CLASS_RE.search(html)
+    if body_match and re.search(r'\bschool-detail\b', body_match.group(0)):
+        return html
+
+    def add_class(match: re.Match[str]) -> str:
+        attrs = match.group(1) or ""
+        class_match = re.search(r'\bclass\s*=\s*["\']([^"\']*)["\']', attrs, flags=re.I)
+        if class_match:
+            classes = (class_match.group(1) + " school-detail").strip()
+            attrs = attrs[: class_match.start()] + f'class="{classes}"' + attrs[class_match.end() :]
+            return f"<body{attrs}>"
+        return f'<body class="school-detail"{attrs}>'
+
+    if _BODY_CLASS_RE.search(html):
+        return _BODY_CLASS_RE.sub(add_class, html, count=1)
+    return html
+
+
+def _tighten_school_detail_hero(html: str) -> str:
+    return _SCHOOL_HERO_LEAD_RE.sub(r'\1<p class="lead school-detail-sub">112–114 學年度</p>', html, count=1)
+
+
+_SCHOOL_DETAIL_PCT_RE = re.compile(r"（(\d+(?:\.\d+)?%)）")
+
+
+def _school_detail_kpi_label(label: str) -> str:
+    text = label or ""
+    pct_match = _SCHOOL_DETAIL_PCT_RE.search(text)
+    pct_suffix = f"（{pct_match.group(1)}）" if pct_match else ""
+    if "論文總數" in text:
+        return "論文總數"
+    if "碩士" in text:
+        return f"碩士{pct_suffix}"
+    if "博士" in text:
+        return f"博士{pct_suffix}"
+    if "系所" in text:
+        return "系所"
+    return text
+
+
+def _upgrade_school_detail_kpis(html: str) -> str:
+    stats_at = html.find('class="stats"')
+    if stats_at == -1:
+        return html
+    # Rewrite only the first stats block on the school detail page.
+    block_end = html.find("<section", stats_at)
+    if block_end == -1:
+        block_end = html.find("</main>", stats_at)
+    if block_end == -1:
+        return html
+    block = html[stats_at:block_end]
+
+    def add_icon(match: re.Match[str]) -> str:
+        number, raw_label = match.group(1), match.group(2)
+        label = _school_detail_kpi_label(raw_label)
+        icon = ""
+        for key, svg in _SCHOOL_DETAIL_KPI_ICONS:
+            if key in label:
+                icon = svg
+                break
+        return f'<div class="stat">{icon}<div class="n">{number}</div><div class="l">{label}</div></div>'
+
+    updated = _SCHOOL_DETAIL_STAT_RE.sub(add_icon, block)
+    return html[:stats_at] + updated + html[block_end:]
+
+
+def _inject_school_detail_style(html: str) -> str:
+    if _SCHOOL_DETAIL_STYLE_ID in html:
+        return html
+    if "</head>" in html:
+        return html.replace("</head>", _SCHOOL_DETAIL_CSS + "</head>", 1)
+    if "</HEAD>" in html:
+        return html.replace("</HEAD>", _SCHOOL_DETAIL_CSS + "</HEAD>", 1)
+    return _SCHOOL_DETAIL_CSS + html
+
+
+def _rewrite_school_detail(html: str) -> str:
+    html = _ensure_school_detail_body_class(html)
+    html = _tighten_school_detail_hero(html)
+    html = _upgrade_school_detail_kpis(html)
+    html = _inject_school_detail_style(html)
+    return html
 
 
 def _inject_school_preset(html: str) -> str:
@@ -2073,6 +2217,8 @@ def rewrite_html(html: str, kind: str, school_id: str | None = None) -> str:
         html = _rewrite_topics_overview(html)
     elif kind == "overview":
         html = _rewrite_schools_overview(html)
+    elif kind == "school":
+        html = _rewrite_school_detail(html)
     html = _rewrite_trend_analysis_links(html, kind)
     if kind == "topic":
         html = _drop_redundant_topic_trend_links(html)

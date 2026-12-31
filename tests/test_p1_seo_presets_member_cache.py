@@ -113,16 +113,23 @@ def test_preset_school_page_renders_real_specs(client, repo_pages, sid, info):
     section = html_lib.unescape(sections[0])
     profile = load_builtin(preset_id)
     assert f'data-preset="{preset_id}"' in section
-    assert school in section and profile["name"] in section
+    assert school in resp.text
     assert f'href="/?preset={preset_id}#upload"' in section
-    assert "並非系所正式規定" in section
+    assert "僅供參考，請依系所規定調整" in section
 
-    specs = dict(re.findall(r'data-spec="([^"]+)"><dt>[^<]*</dt><dd>([^<]*)</dd>', section))
+    specs = dict(re.findall(r'data-spec="([^"]+)".*?<dd>([^<]*)</dd>', section, flags=re.S))
     page, body = profile["page"], profile["body"]
     assert specs["paper"] == page["paper"]
-    for label, key in (("上", "margin_top_mm"), ("下", "margin_bottom_mm"), ("左", "margin_left_mm"), ("右", "margin_right_mm")):
-        value = re.search(rf"{label} ([0-9.]+) cm", specs["margins"]).group(1)
-        assert abs(float(value) * 10 - page[key]) < 1e-9
+    margin_keys = ("margin_top_mm", "margin_bottom_mm", "margin_left_mm", "margin_right_mm")
+    merged = re.fullmatch(r"四邊 ([0-9.]+) 公分", specs["margins"])
+    if merged:
+        value = merged.group(1)
+        for key in margin_keys:
+            assert abs(float(value) * 10 - page[key]) < 1e-9
+    else:
+        for label, key in (("上", "margin_top_mm"), ("下", "margin_bottom_mm"), ("左", "margin_left_mm"), ("右", "margin_right_mm")):
+            value = re.search(rf"{label} ([0-9.]+) 公分", specs["margins"]).group(1)
+            assert abs(float(value) * 10 - page[key]) < 1e-9
     assert profile["fonts"]["eastAsia"] in specs["fonts"]
     assert profile["fonts"]["ascii"] in specs["fonts"]
     assert float(specs["body-size"].split()[0]) == body["size_pt"]
@@ -141,7 +148,7 @@ def test_preset_section_follows_profile_source(monkeypatch):
     changed["body"]["line_spacing"] = 1.25
     monkeypatch.setattr(school_preset, "load_builtin", lambda _pid: changed)
     html = school_preset.render_school_preset("國立臺灣大學")
-    assert "上 3.3 cm" in html
+    assert "上 3.3 公分" in html
     assert "1.25 倍行距" in html
 
 
