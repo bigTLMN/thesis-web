@@ -482,7 +482,7 @@ def test_spa_subroutes_meta_jsonld_ssr_and_cta(client):
     home = client.get("/")
     assert home.status_code == 200
     assert 'id="upload"' in home.text
-    assert "拖放 .docx 到這裡，或點擊選擇檔案" in home.text
+    assert "選擇 Word 檔案" in home.text
     home_ld = _json_ld_payloads(home.text)
     assert home_ld
     assert home_ld[0].get("@type") == "WebApplication"

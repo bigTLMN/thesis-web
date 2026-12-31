@@ -11,7 +11,7 @@ import {
   studentMessage,
 } from "./findingDisplay.js";
 import LandingSections from "./landing/LandingSections.jsx";
-import { FILE_RETENTION_NOTE } from "./landing/landingData.js";
+import { FILE_PRIVACY_SUMMARY, FILE_RETENTION_NOTE } from "./landing/landingData.js";
 import NdltdSearchPanel from "./NdltdSearchPanel.jsx";
 import OralPanel from "./OralPanel.jsx";
 import OrdersPanel from "./OrdersPanel.jsx";
@@ -50,6 +50,93 @@ const FINDING_FILTERS = [
   { id: "warn", label: "警告" },
   { id: "autofix", label: "可自動修復" },
 ];
+
+function IconCheck() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <circle cx="8" cy="8" r="7" stroke="currentColor" strokeWidth="1.4" />
+      <path d="M4.8 8.1 7 10.2 11.2 5.8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function IconShield() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M8 1.8 13.2 3.6v4.3c0 3.1-2.1 5.3-5.2 6.3-3.1-1-5.2-3.2-5.2-6.3V3.6L8 1.8Z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+      <path d="M5.7 8.1 7.3 9.6 10.4 6.4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function IconUploadDoc() {
+  return (
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M7.2 3.8h6.1L17.8 8.2v11.2c0 .7-.5 1.2-1.2 1.2H7.2c-.7 0-1.2-.5-1.2-1.2V5c0-.7.5-1.2 1.2-1.2Z" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M13.2 3.9V8h4.3" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M12 16.4V10.8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="m9.5 13.1 2.5-2.5 2.5 2.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function IconPlay() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+      <path d="M5.2 3.4v9.2L12.8 8 5.2 3.4Z" />
+    </svg>
+  );
+}
+
+function IconInfo() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <circle cx="8" cy="8" r="6.2" stroke="currentColor" strokeWidth="1.4" />
+      <path d="M8 7.2v4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+      <circle cx="8" cy="5.1" r="0.8" fill="currentColor" />
+    </svg>
+  );
+}
+
+function IconMenu() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+      <path d="M3 5h12M3 9h12M3 13h12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function IconDocSearch() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M7 3.8h6.2L17.4 8v8.2" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M13.1 3.9V8h4.1" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M7 3.8c-.7 0-1.2.5-1.2 1.2v14c0 .7.5 1.2 1.2 1.2h5.2" stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="15.4" cy="16.2" r="2.6" stroke="currentColor" strokeWidth="1.6" />
+      <path d="m17.3 18.1 2.1 2.1" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function IconPencil() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M4.8 19.2 8 18.4 18.4 8a1.7 1.7 0 0 0 0-2.4l-.9-.9a1.7 1.7 0 0 0-2.4 0L4.8 15.1v4.1Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="m13.8 6.1 3.1 3.1" stroke="currentColor" strokeWidth="1.6" />
+    </svg>
+  );
+}
+
+function IconDocShield() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M7 3.8h6.1L17.6 8.2V12" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M13.1 3.9V8h4.2" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M7 3.8c-.7 0-1.2.5-1.2 1.2v14c0 .7.5 1.2 1.2 1.2h4.4" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M16.4 13.2 20 14.4v2.6c0 1.9-1.4 3.3-3.6 4-2.2-.7-3.6-2.1-3.6-4v-2.6l3.6-1.2Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+    </svg>
+  );
+}
 
 const NAV_LINKS = [
   { href: "/", label: "開始健檢" },
@@ -1389,8 +1476,16 @@ export default function App() {
 
   function renderProfilePicker(compact) {
     return (
-      <div className={compact ? "profile-edit" : ""}>
-        {compact ? null : <label className="field-label" htmlFor="profile-select-hero">選擇學校或系所規則</label>}
+      <div className={compact ? "profile-edit" : "profile-picker"}>
+        {compact ? null : (
+          <div className="profile-head">
+            <label className="field-label" htmlFor="profile-select-hero">
+              <span className="flow-index" aria-hidden="true">1</span>
+              選擇學校或系所規則
+            </label>
+            <button className="btn btn-secondary profile-edit-btn" type="button" disabled={boot} onClick={startEditProfile}>複製／微調</button>
+          </div>
+        )}
         <div className={compact ? "" : "profile-row"}>
           <select
             id={compact ? "profile-select-side" : "profile-select-hero"}
@@ -1402,15 +1497,17 @@ export default function App() {
               <option key={p.id} value={p.id}>{profileOptionLabel(p)}</option>
             ))}
           </select>
-          {!compact ? (
-            <button className="btn btn-secondary" type="button" disabled={boot} onClick={startEditProfile}>複製／微調</button>
-          ) : null}
         </div>
         {compact ? (
           <div className="toolbar">
             <button className="btn btn-secondary" type="button" disabled={boot} onClick={startEditProfile}>複製／微調</button>
           </div>
-        ) : null}
+        ) : (
+          <p className="profile-hint rule-disclaimer">
+            <IconInfo />
+            參考規則，非系所正式規定
+          </p>
+        )}
         {isReferencePreset(currentProfile) ? (
           <p className="profile-hint">參考預設，可依系所規範微調</p>
         ) : null}
@@ -1613,6 +1710,7 @@ export default function App() {
           aria-controls="site-nav"
           onClick={() => setNavOpen((prev) => !prev)}
         >
+          <IconMenu />
           {navOpen ? "關閉選單" : "選單"}
         </button>
         <nav id="site-nav" className={`site-nav ${navOpen ? "is-open" : ""}`} aria-label="網站導覽">
@@ -1685,15 +1783,24 @@ export default function App() {
       {!job && page === "home" ? (
         <section className="landing">
           <div className="landing-inner">
-            <div className="hero-kicker">免帳號即可使用 · 檔案 7 天後自動清除</div>
             <h1 className="hero-title">論文格式健檢</h1>
-            <p className="hero-lead">上傳 Word 論文後，系統會依所選的參考格式規則健檢，用白話告訴你哪裡要改、以及在 Word 裡怎麼調。這是參考規則，不是系所正式規定。</p>
+            <p className="hero-lead">找出格式問題，教你在 Word 裡修改。</p>
+            <ul className="hero-trust">
+              <li><IconCheck />免登入</li>
+              <li><IconShield />免費健檢</li>
+            </ul>
 
             {busy ? <div className="banner banner-busy"><span className="spinner" />{busy}</div> : null}
             {errorBanner}
             {aiNotice ? <div className="banner banner-notice">{aiNotice}</div> : null}
 
             <div className="upload-card" id="upload">
+              {renderProfilePicker(false)}
+              {schoolHint ? <p className="profile-hint school-query-hint">{schoolHint}</p> : null}
+              <p className="upload-step-label">
+                <span className="flow-index" aria-hidden="true">2</span>
+                上傳論文
+              </p>
               <div
                 className={`dropzone ${dragging ? "is-active" : ""} ${busy || boot ? "is-busy" : ""}`}
                 role="button"
@@ -1711,45 +1818,61 @@ export default function App() {
                   uploadFile(ev.dataTransfer.files?.[0]);
                 }}
               >
-                <div className="dropzone-icon" aria-hidden="true">↑</div>
-                <div className="dropzone-title">拖放 .docx 到這裡，或點擊選擇檔案</div>
-                <div className="dropzone-hint">上限 25MB · 僅接受 Word 文件</div>
-                <span className="btn btn-primary">選擇 .docx</span>
+                <div className="dropzone-icon" aria-hidden="true"><IconUploadDoc /></div>
+                <div className="dropzone-title dropzone-drag-hint">拖放 .docx 到這裡，或點擊選擇檔案</div>
+                <span className="btn btn-primary dropzone-cta">選擇 Word 檔案</span>
+                <div className="dropzone-hint">.docx · 最大 25 MB</div>
               </div>
               <div className="demo-cta-row">
                 <button
-                  className="btn btn-secondary"
+                  className="btn demo-cta"
                   type="button"
                   disabled={Boolean(busy) || boot}
                   onClick={startDemo}
                 >
+                  <IconPlay />
                   用範例論文試玩（免上傳）
                 </button>
               </div>
-              {schoolHint ? <p className="profile-hint school-query-hint">{schoolHint}</p> : null}
-              <p className="file-retention-note">
-                {FILE_RETENTION_NOTE}
-                {" "}
+              <div className="privacy-summary">
+                <ul className="privacy-points">
+                  {FILE_PRIVACY_SUMMARY.map((item) => (
+                    <li key={item}><IconShield />{item}</li>
+                  ))}
+                </ul>
                 <a href="/privacy">隱私權說明</a>
-              </p>
-              {renderProfilePicker(false)}
+              </div>
+              <details className="file-retention-details">
+                <summary>完整檔案保存說明</summary>
+                <p className="file-retention-note">
+                  {FILE_RETENTION_NOTE}
+                  {" "}
+                  <a href="/privacy">隱私權說明</a>
+                </p>
+              </details>
             </div>
 
             <div className="steps">
               <article className="step">
-                <div className="step-index">1</div>
-                <h2>先看問題</h2>
-                <p>上傳或試玩後，會依所選的參考格式規則健檢，列出格式差異。這是參考規則，不是系所正式規定。</p>
+                <div className="step-icon" aria-hidden="true"><IconDocSearch /></div>
+                <div className="step-copy">
+                  <h2>先看問題</h2>
+                  <p>找出字型、邊界與段落格式差異。</p>
+                </div>
               </article>
               <article className="step">
-                <div className="step-index">2</div>
-                <h2>知道怎麼改</h2>
-                <p>每一項都會寫在哪一段，以及在 Word 裡的修改步驟。</p>
+                <div className="step-icon" aria-hidden="true"><IconPencil /></div>
+                <div className="step-copy">
+                  <h2>知道怎麼改</h2>
+                  <p>查看問題位置與 Word 修改步驟。</p>
+                </div>
               </article>
               <article className="step">
-                <div className="step-index">3</div>
-                <h2>原檔不會被覆寫</h2>
-                <p>系統另外產生結果，你原本上傳的檔案會保留。</p>
+                <div className="step-icon" aria-hidden="true"><IconDocShield /></div>
+                <div className="step-copy">
+                  <h2>原檔不會被覆寫</h2>
+                  <p>修改結果另存新檔。</p>
+                </div>
               </article>
             </div>
 

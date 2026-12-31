@@ -96,7 +96,7 @@
       #static-fallback .brand-home { display: flex; align-items: center; gap: 10px; min-height: 44px; color: inherit; text-decoration: none; }
       #static-fallback .brand-mark { width: 22px; height: 22px; border-radius: 9999px; background: #00d4a4; box-shadow: inset 0 0 0 5px #fff, 0 0 0 1px #00d4a4; flex: 0 0 auto; }
       #static-fallback .brand-name { font-size: 15px; font-weight: 600; letter-spacing: -0.02em; color: #0a0a0a; white-space: nowrap; }
-      #static-fallback .nav-toggle { display: none; min-height: 44px; min-width: 44px; padding: 6px 12px; border: 1px solid #e5e5e5; border-radius: 9999px; background: #fff; cursor: pointer; }
+      #static-fallback .nav-toggle { display: none; align-items: center; justify-content: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 6px 10px; border: 0; border-radius: 8px; background: transparent; color: #0a0a0a; cursor: pointer; }
       #static-fallback .site-nav { display: flex; align-items: center; gap: 14px; flex: 1 1 auto; min-width: 0; }
       #static-fallback .site-nav a { color: #3a3a3c; text-decoration: none; font-size: 14px; white-space: nowrap; }
       #static-fallback .header-end { display: flex; align-items: center; justify-content: flex-end; gap: 12px; min-width: 0; flex: 0 1 auto; margin-left: auto; }
@@ -104,27 +104,44 @@
       #static-fallback .status-dot { width: 7px; height: 7px; border-radius: 9999px; background: #a8a8aa; flex: 0 0 auto; }
       #static-fallback .header-status-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       #static-fallback [data-tmf-member-slot] { display: inline-flex; align-items: center; justify-content: flex-end; flex: 0 0 auto; min-width: 0; max-width: 100%; }
-      #static-fallback .landing { min-height: calc(100vh - 56px); display: flex; justify-content: center; max-width: 100%; overflow-x: hidden; padding: 56px 24px 72px; background: radial-gradient(900px 420px at 50% -120px, rgba(135, 168, 200, 0.16), transparent 70%), radial-gradient(700px 360px at 80% 0%, rgba(245, 233, 216, 0.55), transparent 62%), #fff; }
+      #static-fallback .landing { min-height: calc(100vh - 56px); display: flex; justify-content: center; max-width: 100%; overflow-x: hidden; padding: 20px 24px 48px; background: radial-gradient(900px 420px at 50% -120px, rgba(135, 168, 200, 0.16), transparent 70%), radial-gradient(700px 360px at 80% 0%, rgba(245, 233, 216, 0.55), transparent 62%), #fff; }
       #static-fallback .landing-inner { width: min(960px, 100%); display: flex; flex-direction: column; align-items: center; text-align: center; }
-      #static-fallback .hero-kicker { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 16px; color: #5a5a5c; font-size: 12px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; }
-      #static-fallback .hero-title { margin: 0 0 12px; }
-      #static-fallback .hero-lead { max-width: 540px; margin: 0 0 20px; color: #3a3a3c; font-size: 18px; font-weight: 400; line-height: 1.5; }
-      #static-fallback .upload-card { width: 100%; text-align: left; background: #fff; border: 1px solid #e5e5e5; border-radius: 12px; padding: 24px; box-shadow: rgba(0, 0, 0, 0.08) 0px 4px 12px 0px; }
-      #static-fallback .dropzone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 196px; padding: 28px 20px; border: 1px dashed #e5e5e5; border-radius: 12px; background: #fafafa; cursor: pointer; text-decoration: none; color: inherit; }
-      #static-fallback .dropzone-icon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 9999px; background: #fff; border: 1px solid #e5e5e5; color: #0a0a0a; font-size: 18px; font-weight: 600; }
+      #static-fallback .hero-title { margin: 0 0 8px; }
+      #static-fallback .hero-lead { max-width: 540px; margin: 0 0 12px; color: #3a3a3c; font-size: 18px; font-weight: 400; line-height: 1.5; }
+      #static-fallback .hero-trust { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px; margin: 0 0 12px; padding: 0; list-style: none; color: #3a3a3c; font-size: 14px; font-weight: 500; }
+      #static-fallback .hero-trust li { display: inline-flex; align-items: center; gap: 6px; }
+      #static-fallback .hero-trust svg { color: #00b48a; flex: 0 0 auto; }
+      #static-fallback .upload-card { width: 100%; text-align: left; background: #fff; border: 1px solid #e5e5e5; border-radius: 12px; padding: 20px; box-shadow: rgba(0, 0, 0, 0.08) 0px 4px 12px 0px; }
+      #static-fallback .profile-picker { min-width: 0; }
+      #static-fallback .profile-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+      #static-fallback .profile-head .field-label { display: inline-flex; align-items: center; gap: 8px; margin: 0; min-width: 0; color: #0a0a0a; font-size: 15px; font-weight: 600; }
+      #static-fallback .flow-index { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 9999px; background: rgba(0, 212, 164, 0.08); color: #0d6e4a; font-size: 12px; font-weight: 700; flex: 0 0 auto; }
+      #static-fallback .profile-edit-btn { min-height: 44px; padding: 8px 4px; border: 0; background: transparent; color: #3a3a3c; font-size: 13px; font-weight: 500; }
+      #static-fallback .upload-step-label { display: flex; align-items: center; gap: 8px; margin: 16px 0 8px; color: #0a0a0a; font-size: 15px; font-weight: 600; }
+      #static-fallback .dropzone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 0; padding: 14px 16px; border: 1.5px dashed #00b48a; border-radius: 12px; background: rgba(0, 212, 164, 0.08); cursor: pointer; text-decoration: none; color: inherit; }
+      #static-fallback .dropzone-icon { width: 52px; height: 52px; display: grid; place-items: center; border-radius: 9999px; background: rgba(0, 212, 164, 0.16); color: #00b48a; }
       #static-fallback .dropzone-title { font-size: 16px; font-weight: 500; color: #0a0a0a; }
       #static-fallback .dropzone-hint { font-size: 13px; color: #5a5a5c; }
-      #static-fallback .dropzone .btn { margin-top: 8px; pointer-events: none; }
-      #static-fallback .demo-cta-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px; }
-      #static-fallback .demo-cta-row .btn { width: 100%; }
+      #static-fallback .dropzone .btn, #static-fallback .dropzone-cta { margin-top: 4px; pointer-events: none; min-height: 48px; height: 48px; min-width: 200px; padding: 0 24px; font-size: 16px; font-weight: 600; }
+      #static-fallback .demo-cta-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
+      #static-fallback .demo-cta-row .btn, #static-fallback .demo-cta { width: auto; min-height: 44px; padding: 8px 14px; border: 0; border-radius: 8px; background: rgba(0, 212, 164, 0.08); color: #0d6e4a; font-weight: 600; }
       #static-fallback .field-label { display: block; font-size: 13px; font-weight: 500; color: #5a5a5c; margin: 12px 0 6px; }
-      #static-fallback .profile-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; margin-top: 16px; }
+      #static-fallback .profile-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: stretch; margin-top: 8px; min-width: 0; }
+      #static-fallback .profile-row select { min-width: 0; width: 100%; }
       #static-fallback select, #static-fallback input { width: 100%; border: 1px solid #e5e5e5; border-radius: 8px; padding: 10px 16px; background: #fff; color: #0a0a0a; font-size: 16px; line-height: 1.5; min-height: 40px; }
-      #static-fallback .file-retention-note { margin: 12px 0 0; color: #3a3a3c; font-size: 14px; line-height: 1.6; }
+      #static-fallback .rule-disclaimer { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; color: #5a5a5c; font-size: 12px; font-weight: 500; }
+      #static-fallback .privacy-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 14px; }
+      #static-fallback .privacy-points { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 0; padding: 0; list-style: none; color: #3a3a3c; font-size: 13px; }
+      #static-fallback .privacy-points li { display: inline-flex; align-items: center; gap: 5px; }
+      #static-fallback .privacy-points svg { color: #00b48a; flex: 0 0 auto; }
+      #static-fallback .privacy-summary a { display: inline-flex; align-items: center; min-height: 44px; color: #0a0a0a; }
+      #static-fallback .file-retention-details { margin-top: 4px; }
+      #static-fallback .file-retention-details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: #3a3a3c; font-size: 13px; }
+      #static-fallback .file-retention-note { margin: 8px 0 0; color: #3a3a3c; font-size: 14px; line-height: 1.6; }
       #static-fallback .file-retention-note a { color: #0a0a0a; }
-      #static-fallback .steps { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 24px; }
-      #static-fallback .step { text-align: left; background: #fff; border: 1px solid #ededed; border-radius: 12px; padding: 16px; }
-      #static-fallback .step-index { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-bottom: 10px; border-radius: 9999px; background: #f7f7f7; color: #3a3a3c; font-size: 12px; font-weight: 600; }
+      #static-fallback .steps { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+      #static-fallback .step { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; text-align: left; background: #fff; border: 1px solid #ededed; border-radius: 12px; padding: 16px; }
+      #static-fallback .step-icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 9999px; background: rgba(0, 212, 164, 0.08); color: #00b48a; flex: 0 0 auto; }
       #static-fallback .step h2, #static-fallback .step h3 { margin-bottom: 4px; font-size: 14px; }
       #static-fallback .step p { color: #5a5a5c; font-size: 13px; line-height: 1.5; }
       #static-fallback .landing-sections { width: 100%; margin-top: 40px; text-align: left; }
@@ -149,9 +166,13 @@
       #static-fallback .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 10px 20px; border-radius: 9999px; text-decoration: none; border: 1px solid #e5e5e5; font-size: 14px; font-weight: 500; line-height: 1.3; cursor: pointer; background: transparent; color: #0a0a0a; }
       #static-fallback .btn-primary { background: #0a0a0a; color: #fff; border-color: #0a0a0a; }
       #static-fallback .btn-secondary { background: #fff; color: #0a0a0a; }
+      #static-fallback .profile-edit-btn { background: transparent; border-color: transparent; color: #3a3a3c; min-height: 44px; }
+      #static-fallback .demo-cta { width: auto; min-height: 44px; padding: 8px 14px; border: 0; border-radius: 8px; background: rgba(0, 212, 164, 0.08); color: #0d6e4a; font-weight: 600; }
+      #static-fallback .dropzone .btn-primary { min-height: 48px; height: 48px; min-width: 200px; }
       html.spa-subpage #static-fallback { display: none; }
       #static-fallback .btn:disabled, #static-fallback .btn-primary:disabled { background: #e5e5e5; color: #a8a8aa; border-color: #e5e5e5; cursor: not-allowed; }
       #static-fallback #profile-select-hero:disabled { background: #fff; color: #0a0a0a; -webkit-text-fill-color: #0a0a0a; opacity: 1; cursor: default; }
+      #static-fallback .btn-secondary:disabled { background: transparent; color: #0a0a0a; border-color: transparent; cursor: default; }
       #static-fallback .profile-row .btn-secondary:disabled { background: #fff; color: #0a0a0a; border-color: #e5e5e5; cursor: default; }
       @media (max-width: 960px) {
         #static-fallback .app-header { height: auto; min-height: 56px; padding: 10px 16px; gap: 8px; flex-wrap: wrap; }
@@ -168,12 +189,17 @@
         #static-fallback .app-header { padding: 10px 12px; }
         #static-fallback .brand-name { font-size: 14px; }
         #static-fallback [data-tmf-member-slot] { max-width: 46vw; }
-        #static-fallback .landing { padding: 28px 12px 40px; }
+        #static-fallback .landing { padding: 20px 12px 40px; }
         #static-fallback .hero-title, #static-fallback h1 { font-size: 32px; letter-spacing: -0.6px; }
-        #static-fallback .hero-lead { font-size: 16px; margin-bottom: 16px; }
+        #static-fallback .hero-lead { font-size: 16px; margin-bottom: 10px; }
+        #static-fallback .hero-trust { margin-bottom: 14px; }
         #static-fallback .upload-card { padding: 12px; }
-        #static-fallback .dropzone { min-height: 168px; padding: 20px 12px; }
+        #static-fallback .dropzone { min-height: 0; padding: 16px; }
+        #static-fallback .dropzone-drag-hint { display: none; }
+        #static-fallback .dropzone .btn, #static-fallback .dropzone-cta { width: 100%; min-width: 0; }
         #static-fallback .profile-row, #static-fallback .steps { grid-template-columns: 1fr; }
+        #static-fallback .step { flex-direction: row; align-items: flex-start; gap: 12px; padding: 12px; }
+        #static-fallback .privacy-summary { flex-direction: column; align-items: flex-start; }
         #static-fallback .btn, #static-fallback input, #static-fallback select { min-height: 44px; }
         #static-fallback h2 { font-size: 20px; }
         #static-fallback .landing-plan-grid { grid-template-columns: 1fr; }
@@ -195,7 +221,10 @@
                 <span class="brand-name">論文格式健檢</span>
               </a>
             </div>
-            <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">選單</button>
+            <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M3 5h12M3 9h12M3 13h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+              選單
+            </button>
             <nav id="site-nav" class="site-nav" aria-label="網站導覽">
               <a href="/">開始健檢</a>
               <a href="/guide">使用說明</a>
@@ -216,48 +245,94 @@
           <div id="main-content">
           <section class="landing">
             <div class="landing-inner">
-              <div class="hero-kicker">免帳號即可使用 · 檔案 7 天後自動清除</div>
               <h1 class="hero-title">論文格式健檢</h1>
-              <p class="hero-lead">上傳 Word 論文後，系統會依所選的參考格式規則健檢，用白話告訴你哪裡要改、以及在 Word 裡怎麼調。這是參考規則，不是系所正式規定。</p>
+              <p class="hero-lead">找出格式問題，教你在 Word 裡修改。</p>
+              <ul class="hero-trust">
+                <li>
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.4"/><path d="M4.8 8.1 7 10.2 11.2 5.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  免登入
+                </li>
+                <li>
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.8 13.2 3.6v4.3c0 3.1-2.1 5.3-5.2 6.3-3.1-1-5.2-3.2-5.2-6.3V3.6L8 1.8Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M5.7 8.1 7.3 9.6 10.4 6.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  免費健檢
+                </li>
+              </ul>
               <div class="upload-card" id="upload">
+                <div class="profile-picker">
+                  <div class="profile-head">
+                    <label class="field-label" for="profile-select-hero"><span class="flow-index" aria-hidden="true">1</span>選擇學校或系所規則</label>
+                    <button class="btn btn-secondary profile-edit-btn" type="button" disabled>複製／微調</button>
+                  </div>
+                  <div class="profile-row">
+                    <select id="profile-select-hero" disabled>
+                      <option value="tw-thesis-default" selected>台灣碩論常見預設（內建）</option>
+                      <option value="ntu-thesis">台大 NTU 參考預設</option>
+                      <option value="nthu-thesis">清大 NTHU 參考預設</option>
+                      <option value="nycu-thesis">陽明交大 NYCU 參考預設</option>
+                      <option value="ncku-thesis">成大 NCKU 參考預設</option>
+                      <option value="nccu-thesis">政大 NCCU 參考預設</option>
+                    </select>
+                  </div>
+                  <p class="rule-disclaimer">
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.2" stroke="currentColor" stroke-width="1.4"/><path d="M8 7.2v4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="8" cy="5.1" r="0.8" fill="currentColor"/></svg>
+                    參考規則，非系所正式規定
+                  </p>
+                </div>
+                <p class="upload-step-label"><span class="flow-index" aria-hidden="true">2</span>上傳論文</p>
                 <a class="dropzone" href="#upload">
-                  <div class="dropzone-icon" aria-hidden="true">↑</div>
-                  <div class="dropzone-title">拖放 .docx 到這裡，或點擊選擇檔案</div>
-                  <div class="dropzone-hint">上限 25MB · 僅接受 Word 文件</div>
-                  <span class="btn btn-primary">選擇 .docx</span>
+                  <div class="dropzone-icon" aria-hidden="true">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7.2 3.8h6.1L17.8 8.2v11.2c0 .7-.5 1.2-1.2 1.2H7.2c-.7 0-1.2-.5-1.2-1.2V5c0-.7.5-1.2 1.2-1.2Z" stroke="currentColor" stroke-width="1.6"/><path d="M13.2 3.9V8h4.3" stroke="currentColor" stroke-width="1.6"/><path d="M12 16.4V10.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="m9.5 13.1 2.5-2.5 2.5 2.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  </div>
+                  <div class="dropzone-title dropzone-drag-hint">拖放 .docx 到這裡，或點擊選擇檔案</div>
+                  <span class="btn btn-primary dropzone-cta">選擇 Word 檔案</span>
+                  <div class="dropzone-hint">.docx · 最大 25 MB</div>
                 </a>
                 <div class="demo-cta-row">
-                  <a class="btn btn-secondary" href="#upload">用範例論文試玩（免上傳）</a>
+                  <a class="btn demo-cta" href="#upload">
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5.2 3.4v9.2L12.8 8 5.2 3.4Z"/></svg>
+                    用範例論文試玩（免上傳）
+                  </a>
                 </div>
-                <p class="file-retention-note">上傳的論文檔案會在 7 天後由系統每日自動清除；你也可以隨時按『刪除檔案』立即刪除。原檔不會被覆寫。全程由系統自動檢查，不會人工查閱上傳檔案。 <a href="/privacy">隱私權說明</a></p>
-                <label class="field-label" for="profile-select-hero">選擇學校或系所規則</label>
-                <div class="profile-row">
-                  <select id="profile-select-hero" disabled>
-                    <option value="tw-thesis-default" selected>台灣碩論常見預設（內建）</option>
-                    <option value="ntu-thesis">台大 NTU 參考預設</option>
-                    <option value="nthu-thesis">清大 NTHU 參考預設</option>
-                    <option value="nycu-thesis">陽明交大 NYCU 參考預設</option>
-                    <option value="ncku-thesis">成大 NCKU 參考預設</option>
-                    <option value="nccu-thesis">政大 NCCU 參考預設</option>
-                  </select>
-                  <button class="btn btn-secondary" type="button" disabled>複製／微調</button>
+                <div class="privacy-summary">
+                  <ul class="privacy-points">
+                    <li><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.8 13.2 3.6v4.3c0 3.1-2.1 5.3-5.2 6.3-3.1-1-5.2-3.2-5.2-6.3V3.6L8 1.8Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M5.7 8.1 7.3 9.6 10.4 6.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>自動檢查，無人工查閱</li>
+                    <li><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.8 13.2 3.6v4.3c0 3.1-2.1 5.3-5.2 6.3-3.1-1-5.2-3.2-5.2-6.3V3.6L8 1.8Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M5.7 8.1 7.3 9.6 10.4 6.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>原檔保留</li>
+                    <li><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.8 13.2 3.6v4.3c0 3.1-2.1 5.3-5.2 6.3-3.1-1-5.2-3.2-5.2-6.3V3.6L8 1.8Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M5.7 8.1 7.3 9.6 10.4 6.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>7 天後清除</li>
+                  </ul>
+                  <a href="/privacy">隱私權說明</a>
                 </div>
+                <details class="file-retention-details">
+                  <summary>完整檔案保存說明</summary>
+                  <p class="file-retention-note">上傳的論文檔案會在 7 天後由系統每日自動清除；你也可以隨時按『刪除檔案』立即刪除。原檔不會被覆寫。全程由系統自動檢查，不會人工查閱上傳檔案。 <a href="/privacy">隱私權說明</a></p>
+                </details>
               </div>
               <div class="steps">
                 <article class="step">
-                  <div class="step-index">1</div>
-                  <h2>先看問題</h2>
-                  <p>上傳或試玩後，會依所選的參考格式規則健檢，列出格式差異。這是參考規則，不是系所正式規定。</p>
+                  <div class="step-icon" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 3.8h6.2L17.4 8v8.2" stroke="currentColor" stroke-width="1.6"/><path d="M13.1 3.9V8h4.1" stroke="currentColor" stroke-width="1.6"/><path d="M7 3.8c-.7 0-1.2.5-1.2 1.2v14c0 .7.5 1.2 1.2 1.2h5.2" stroke="currentColor" stroke-width="1.6"/><circle cx="15.4" cy="16.2" r="2.6" stroke="currentColor" stroke-width="1.6"/><path d="m17.3 18.1 2.1 2.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+                  </div>
+                  <div class="step-copy">
+                    <h2>先看問題</h2>
+                    <p>找出字型、邊界與段落格式差異。</p>
+                  </div>
                 </article>
                 <article class="step">
-                  <div class="step-index">2</div>
-                  <h2>知道怎麼改</h2>
-                  <p>每一項都會寫在哪一段，以及在 Word 裡的修改步驟。</p>
+                  <div class="step-icon" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.8 19.2 8 18.4 18.4 8a1.7 1.7 0 0 0 0-2.4l-.9-.9a1.7 1.7 0 0 0-2.4 0L4.8 15.1v4.1Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="m13.8 6.1 3.1 3.1" stroke="currentColor" stroke-width="1.6"/></svg>
+                  </div>
+                  <div class="step-copy">
+                    <h2>知道怎麼改</h2>
+                    <p>查看問題位置與 Word 修改步驟。</p>
+                  </div>
                 </article>
                 <article class="step">
-                  <div class="step-index">3</div>
-                  <h2>原檔不會被覆寫</h2>
-                  <p>系統另外產生結果，你原本上傳的檔案會保留。</p>
+                  <div class="step-icon" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 3.8h6.1L17.6 8.2V12" stroke="currentColor" stroke-width="1.6"/><path d="M13.1 3.9V8h4.2" stroke="currentColor" stroke-width="1.6"/><path d="M7 3.8c-.7 0-1.2.5-1.2 1.2v14c0 .7.5 1.2 1.2 1.2h4.4" stroke="currentColor" stroke-width="1.6"/><path d="M16.4 13.2 20 14.4v2.6c0 1.9-1.4 3.3-3.6 4-2.2-.7-3.6-2.1-3.6-4v-2.6l3.6-1.2Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+                  </div>
+                  <div class="step-copy">
+                    <h2>原檔不會被覆寫</h2>
+                    <p>修改結果另存新檔。</p>
+                  </div>
                 </article>
               </div>
               <section class="landing-block ndltd-panel" id="ndltd-search" aria-labelledby="ndltd-search-title">

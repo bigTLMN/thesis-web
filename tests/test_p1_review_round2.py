@@ -168,13 +168,25 @@ def test_static_fallback_matches_react_homepage_structure():
 
     assert "公開使用 · 上傳後即可健檢" in fallback
     assert 'class="dropzone' in fallback or "className=\"dropzone" in fallback
-    assert "拖放 .docx 到這裡，或點擊選擇檔案" in fallback
-    assert "上限 25MB · 僅接受 Word 文件" in fallback
-    assert "選擇 .docx" in fallback
+    assert "選擇 Word 檔案" in fallback
+    assert ".docx · 最大 25 MB" in fallback
     assert "用範例論文試玩（免上傳）" in fallback
     assert "選擇學校或系所規則" in fallback
     assert "台灣碩論常見預設（內建）" in fallback
     assert "複製／微調" in fallback
+    profile_at = fallback.find("選擇學校或系所規則")
+    dropzone_at = fallback.find('class="dropzone')
+    if dropzone_at == -1:
+        dropzone_at = fallback.find("className=\"dropzone")
+    assert -1 not in (profile_at, dropzone_at)
+    assert profile_at < dropzone_at, "規則選單須位於拖放區之前"
+    app_src_order = APP_JSX.read_text(encoding="utf-8")
+    home_start = app_src_order.find('page === "home"')
+    home_block = app_src_order[home_start:]
+    react_profile_at = home_block.find("renderProfilePicker(false)")
+    react_dropzone_at = home_block.find('className={`dropzone')
+    assert -1 not in (react_profile_at, react_dropzone_at)
+    assert react_profile_at < react_dropzone_at, "React 首頁規則選單須位於拖放區之前"
 
     assert "先看問題" in fallback
     assert "知道怎麼改" in fallback

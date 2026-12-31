@@ -56,13 +56,36 @@ def check(page):
         expect(alert).to_be_focused()
         expect(alert).to_be_in_viewport(ratio=1)
 
+    upload = page.locator("#upload .dropzone")
+    expect(upload).to_be_visible()
+    for _ in range(2):
+        with page.expect_file_chooser() as chooser:
+            upload.click()
+        chooser.value.set_files(file)
+        alert = page.get_by_role("alert")
+        expect(alert).to_have_text("請上傳 Word .docx 檔案")
+        expect(alert).to_be_focused()
+        expect(alert).to_be_in_viewport(ratio=1)
+    with page.expect_file_chooser() as chooser:
+        page.get_by_text("選擇 Word 檔案").click()
+    chooser.value.set_files(file)
+    alert = page.get_by_role("alert")
+    expect(alert).to_have_text("請上傳 Word .docx 檔案")
+    expect(alert).to_be_focused()
+
+    if page.viewport_size and page.viewport_size["width"] == 390:
+        overflow = page.evaluate(
+            "() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth })"
+        )
+        assert overflow["scrollWidth"] <= overflow["innerWidth"]
+
 
 if __name__ == "__main__":
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
         try:
-            for width in (390, 1440):
-                check(browser.new_page(viewport={"width": width, "height": 844}))
-                print(f"{width} × 844 通過")
+            for width, height in ((390, 844), (1280, 900), (1440, 844)):
+                check(browser.new_page(viewport={"width": width, "height": height}))
+                print(f"{width} × {height} 通過")
         finally:
             browser.close()
