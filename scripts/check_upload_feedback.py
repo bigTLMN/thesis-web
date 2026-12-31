@@ -47,6 +47,15 @@ def check(page):
     expect(page.get_by_text("舊題目")).to_have_count(0)
 
     page.goto(ORIGIN + "/")
+    for _ in range(2):
+        with page.expect_file_chooser() as chooser:
+            page.get_by_role("button", name="開始免費健檢").click()
+        chooser.value.set_files(file)
+        alert = page.get_by_role("alert")
+        expect(alert).to_have_text("請上傳 Word .docx 檔案")
+        expect(alert).to_be_focused()
+        expect(alert).to_be_in_viewport(ratio=1)
+
     upload = page.locator("#upload .dropzone")
     expect(upload).to_be_visible()
     for _ in range(2):
@@ -63,6 +72,12 @@ def check(page):
     alert = page.get_by_role("alert")
     expect(alert).to_have_text("請上傳 Word .docx 檔案")
     expect(alert).to_be_focused()
+
+    if page.viewport_size and page.viewport_size["width"] == 390:
+        overflow = page.evaluate(
+            "() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth })"
+        )
+        assert overflow["scrollWidth"] <= overflow["innerWidth"]
 
 
 if __name__ == "__main__":

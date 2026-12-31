@@ -18,6 +18,7 @@
   --primary: #0a0a0a;
   --brand-green: #00d4a4;
   --brand-green-deep: #00b48a;
+  --brand-green-ink: #0d6e4a;
   --brand-green-soft: #7cebcb;
   --brand-annotate: #1ba673;
   --brand-tag: #3772cf;
@@ -684,7 +685,7 @@ input[type="file"] {
   border: 0;
   border-radius: var(--radius-md);
   background: var(--mint-wash);
-  color: var(--brand-green-deep);
+  color: var(--brand-green-ink);
   font-weight: 600;
 }
 
@@ -733,7 +734,7 @@ input[type="file"] {
   height: 22px;
   border-radius: var(--radius-full);
   background: var(--mint-wash);
-  color: var(--brand-green-deep);
+  color: var(--brand-green-ink);
   font-size: 12px;
   font-weight: 700;
   flex: 0 0 auto;
@@ -786,11 +787,16 @@ input[type="file"] {
   transition: border-color var(--ease), background-color var(--ease), box-shadow var(--ease);
 }
 
-.dropzone:hover,
+.dropzone:hover {
+  border-color: var(--brand-green-deep);
+  background: var(--success-bg);
+}
+
 .dropzone:focus-visible {
   border-color: var(--brand-green-deep);
   background: var(--success-bg);
-  outline: none;
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
 }
 
 .dropzone.is-active {
