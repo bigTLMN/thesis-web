@@ -1242,8 +1242,17 @@ def _enhance_topics_tables(html: str) -> str:
 
     main = _TR_RE.sub(rewrite_main_row, main)
     main = _annotate_table_labels(main)
+    rising = _clarify_topics_year_labels(rising)
+    main = _clarify_topics_year_labels(main)
     html = html[: tables[0].start()] + rising + html[tables[0].end() : tables[1].start()] + main + html[tables[1].end() :]
     return html
+
+
+def _clarify_topics_year_labels(table_html: str) -> str:
+    for year in ("112", "113", "114"):
+        table_html = table_html.replace(f"<th>{year}</th>", f"<th>{year} 學年</th>")
+        table_html = table_html.replace(f'data-label="{year}"', f'data-label="{year} 學年"')
+    return table_html
 
 
 def _count_main_topic_rows(html: str) -> int:
@@ -1693,6 +1702,50 @@ def _drop_redundant_topic_trend_links(html: str) -> str:
     return _REDUNDANT_TREND_BLOCK_RE.sub(repl, html)
 
 
+_TOPICS_OVERVIEW_STYLE_ID = "r10-topics-style"
+_TOPICS_OVERVIEW_CSS = """
+<style id="r10-topics-style">
+@media (max-width: 640px){
+body.topics-overview .overview-cards-table tr{grid-template-columns:repeat(3,1fr);gap:8px 10px}
+body.topics-overview .overview-cards-table td:first-child{grid-column:1 / -1}
+body.topics-overview .overview-cards-table td:not(:first-child)::before{font-size:.8rem;color:#3d4a57;font-weight:600}
+body.topics-overview .overview-cards-table td[data-label="合計"]{grid-column:1 / 2}
+body.topics-overview .overview-cards-table td[data-label="占比成長率"]{grid-column:2 / -1}
+body.topics-overview .overview-cards-table td[data-label="上升分數"]{display:none}
+}
+</style>
+""".strip()
+
+
+def _ensure_topics_overview_body_class(html: str) -> str:
+    body_match = _BODY_CLASS_RE.search(html)
+    if body_match and re.search(r"\btopics-overview\b", body_match.group(0)):
+        return html
+
+    def add_class(match: re.Match[str]) -> str:
+        attrs = match.group(1) or ""
+        class_match = re.search(r'\bclass\s*=\s*["\']([^"\']*)["\']', attrs, flags=re.I)
+        if class_match:
+            classes = (class_match.group(1) + " topics-overview").strip()
+            attrs = attrs[: class_match.start()] + f'class="{classes}"' + attrs[class_match.end() :]
+            return f"<body{attrs}>"
+        return f'<body class="topics-overview"{attrs}>'
+
+    if _BODY_CLASS_RE.search(html):
+        return _BODY_CLASS_RE.sub(add_class, html, count=1)
+    return html
+
+
+def _inject_topics_overview_style(html: str) -> str:
+    if _TOPICS_OVERVIEW_STYLE_ID in html:
+        return html
+    if "</head>" in html:
+        return html.replace("</head>", _TOPICS_OVERVIEW_CSS + "</head>", 1)
+    if "</HEAD>" in html:
+        return html.replace("</HEAD>", _TOPICS_OVERVIEW_CSS + "</HEAD>", 1)
+    return _TOPICS_OVERVIEW_CSS + html
+
+
 def _rewrite_topics_overview(html: str) -> str:
     html = _filter_deprecated_topic_rows(html)
     html = _apply_display_casing_topics_index(html)
@@ -1702,7 +1755,9 @@ def _rewrite_topics_overview(html: str) -> str:
     html = _enhance_topics_tables(html)
     html = _inject_topics_controls(html, count)
     html = _collapse_topics_quick_index(html, count)
+    html = _ensure_topics_overview_body_class(html)
     html = _inject_head_style(html)
+    html = _inject_topics_overview_style(html)
     html = _inject_body_script(html, _TOPICS_JS, "p2-topics-js")
     return html
 
