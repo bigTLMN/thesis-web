@@ -5,7 +5,12 @@ import json
 from typing import Any
 
 from app.engine.profile import load_builtin
-from app.school_preset import SCHOOL_PRESET_BY_NAME, preset_href, preset_spec_rows
+from app.school_preset import (
+    SCHOOL_PRESET_BY_NAME,
+    preset_href,
+    preset_spec_rows,
+    school_preset_display_rows,
+)
 
 SITE_ORIGIN = "https://thesis.tmfdesk.com"
 SITE_NAME = "論文格式健檢"
@@ -38,6 +43,31 @@ REFERENCE_NOTE = (
     "本頁列出的是本站內建的「參考預設」檢查設定，並非學校或系所的正式規定；"
     "各系所可能另有要求，送交前請以你的系所最新公告的論文格式規範為準。"
 )
+INDEX_NOTE = "本頁為本站參考預設，並非系所正式規定；送交前以系所公告為準。"
+_INDEX_SVG_ATTRS = (
+    'xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" '
+    'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" '
+    'stroke-linejoin="round" aria-hidden="true"'
+)
+_INDEX_ICONS = {
+    "margins": (
+        f'<svg class="lucide lucide-scan fmt-chip-icon" {_INDEX_SVG_ATTRS}>'
+        '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/>'
+        '<path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/>'
+        "</svg>"
+    ),
+    "fonts": (
+        f'<svg class="lucide lucide-type fmt-chip-icon" {_INDEX_SVG_ATTRS}>'
+        '<polyline points="4 7 4 4 20 4 20 7"/><line x1="9" x2="15" y1="20" y2="20"/>'
+        '<line x1="12" x2="12" y1="4" y2="20"/>'
+        "</svg>"
+    ),
+    "line-spacing": (
+        f'<svg class="lucide lucide-align-justify fmt-chip-icon" {_INDEX_SVG_ATTRS}>'
+        '<path d="M3 12h18"/><path d="M3 18h18"/><path d="M3 6h18"/>'
+        "</svg>"
+    ),
+}
 
 esc = html_lib.escape
 
@@ -66,24 +96,43 @@ _STYLE = (
     ".fmt-cta{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:16px 0}"
     ".fmt-cta .btn{font-size:1.05rem}"
     ".fmt-cta .fmt-secondary{font-weight:600}"
-    ".fmt-note{background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:12px 14px;color:#7c2d12}"
+    ".fmt-note{background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:8px 12px;"
+    "margin:0 0 12px;color:#7c2d12;font-size:.92rem;line-height:1.45}"
     ".fmt-desc{overflow-wrap:anywhere}"
     ".fmt-links{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:wrap;gap:8px 14px}"
     ".fmt-links a{overflow-wrap:anywhere}"
     ".fmt-faq dt{font-weight:700;margin-top:10px}.fmt-faq dd{margin:4px 0 0}"
     ".fmt-grid{list-style:none;padding:0;margin:12px 0;display:grid;"
-    "grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}"
-    ".fmt-grid li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;min-width:0}"
-    ".fmt-grid h2,.fmt-grid h3{margin:0 0 6px;font-size:1.05rem;overflow-wrap:anywhere}"
-    ".fmt-grid p{margin:0;color:var(--muted);font-size:.92rem}"
+    "grid-template-columns:minmax(0,1fr);gap:10px}"
+    ".fmt-grid li{min-width:0;padding:0;background:transparent;border:0}"
+    ".fmt-card{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;"
+    "gap:8px;min-height:44px;padding:12px 14px;background:#fff;border:1px solid var(--line);"
+    "border-radius:12px;color:#1f2933;text-decoration:none;box-sizing:border-box}"
+    ".fmt-card:hover,.fmt-card:focus-visible{text-decoration:none;border-color:#1d4e89}"
+    ".fmt-card:focus-visible{outline:2px solid #1d4e89;outline-offset:2px}"
+    ".fmt-card h2{margin:0;font-size:1.05rem;line-height:1.35;color:#1f2933;overflow-wrap:anywhere}"
+    ".fmt-chips{display:flex;flex-wrap:wrap;gap:6px}"
+    ".fmt-chip{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:4px 8px;"
+    "background:#e8f0fa;color:#1d4e89;border-radius:999px;font-size:.82rem;font-weight:600;"
+    "line-height:1.3;overflow-wrap:anywhere}"
+    ".fmt-chip-icon{flex-shrink:0}"
+    ".fmt-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}"
     ".tablewrap{max-width:100%;overflow-x:auto}"
     ".skip-link{position:absolute;left:12px;top:-48px;z-index:40;display:inline-flex;"
     "align-items:center;min-height:44px;padding:8px 14px;background:#fff;color:#0a0a0a;"
     "border:1px solid #e5e5e5;border-radius:8px;text-decoration:none}"
     ".skip-link:focus,.skip-link:focus-visible{top:12px}"
+    "@media (min-width:641px){"
+    ".fmt-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}"
+    "}"
+    "@media (min-width:960px){"
+    ".fmt-grid{grid-template-columns:repeat(3,minmax(0,1fr))}"
+    "}"
     "@media (max-width:640px){"
     "header.site a,nav.bc a,footer.site a,nav a,.fmt-grid a,.fmt-links a,.fmt-cta a,.fmt-secondary"
     "{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px}"
+    ".fmt-grid a.fmt-card{display:flex;flex-direction:column;align-items:stretch;"
+    "justify-content:flex-start;width:100%;min-height:44px;min-width:44px}"
     "}"
     "</style>"
 )
@@ -346,27 +395,57 @@ def render_formats_index() -> str:
     cards = []
     for slug, preset_id, school, _sid in FORMAT_SCHOOLS:
         profile = _profile(preset_id)
-        summary = ""
+        chips = ""
         if profile is not None:
             try:
-                rows = preset_spec_rows(profile)
-                summary = "；".join(f"{name} {value}" for key, name, value in rows if key in {"margins", "fonts", "line-spacing"})
+                chips = _index_spec_chips(profile)
             except (KeyError, TypeError, ValueError, ArithmeticError):
-                summary = ""
+                chips = ""
         cards.append(
-            f'<li data-format-slug="{esc(slug)}"><h2><a href="{format_path(slug)}">{esc(school)}論文格式檢查</a></h2>'
-            + (f"<p>{esc(summary)}</p>" if summary else "")
-            + "</li>"
+            f'<li data-format-slug="{esc(slug)}">'
+            f'<a class="fmt-card" href="{format_path(slug)}">'
+            f"<h2>{esc(_short_school_name(school))}</h2>"
+            + chips
+            + "</a></li>"
         )
     body = (
         _breadcrumb_html([("首頁", "/"), ("各校論文格式檢查", None)])
         + '<main id="main-content">\n<h1>各校論文格式檢查</h1>\n'
-        + '<p class="lead">選擇學校，查看本站整理的論文格式參考預設，並一鍵帶入免費論文格式健檢。</p>\n'
-        + f'<p class="fmt-note">{esc(REFERENCE_NOTE)}</p>\n'
+        + '<p class="lead">選擇學校，查看參考預設並開始健檢。</p>\n'
+        + f'<p class="fmt-note">{esc(INDEX_NOTE)}</p>\n'
         + f'<ul class="fmt-grid">{"".join(cards)}</ul>\n'
         + "</main>\n"
     )
     return _head(title=title, description=description, canonical=canonical, json_ld=json_ld) + _header() + body + _footer()
+
+
+def _short_school_name(school: str) -> str:
+    return school[2:] if school.startswith("國立") else school
+
+
+def _index_margin_chip(margin_text: str) -> str:
+    if not margin_text or margin_text.startswith("四邊"):
+        return margin_text
+    return margin_text.replace(" 公分", "").replace("、", " ")
+
+
+def _index_spec_chips(profile: dict[str, Any]) -> str:
+    display = {key: value for key, _name, value in school_preset_display_rows(profile)}
+    values = (
+        ("margins", _index_margin_chip(display.get("margins") or "")),
+        ("fonts", str((profile.get("fonts") or {}).get("eastAsia") or "")),
+        ("line-spacing", display.get("line-spacing") or ""),
+    )
+    chips = []
+    for key, value in values:
+        if not value:
+            continue
+        chips.append(
+            f'<span class="fmt-chip" data-spec="{esc(key)}">{_INDEX_ICONS[key]}<i class="fmt-sr">{ {"margins": "邊界", "fonts": "字體", "line-spacing": "行距"}[key] }</i>{esc(value)}</span>'
+        )
+    if not chips:
+        return ""
+    return f'<span class="fmt-chips">{"".join(chips)}</span>'
 
 
 def sitemap_format_urls() -> list[str]:
