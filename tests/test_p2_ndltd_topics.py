@@ -246,7 +246,7 @@ def test_topic_page_aligns_related_and_title_contains_wording(client, repo_seo_p
     notes = METHODOLOGY_RE.findall(html)
     assert notes == ["教育"]
     assert html.count("topic-methodology") == 1
-    lead = re.search(r"<h1>.*?</h1>\s*<p>(.*?)</p>", html, re.S)
+    lead = re.search(r"<h1>.*?</h1>\s*<p\b[^>]*>(.*?)</p>", html, re.S)
     assert lead and "題名包含「教育」" in lead.group(1)
     assert "「相關論文」" in html and "「題名包含」" in html
     # 兩種說法只出現在同一定義說明中，避免互相矛盾。
