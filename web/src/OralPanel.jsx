@@ -72,7 +72,7 @@ export default function OralPanel({ unlockEpoch = 0, onNeedUnlock, paymentsEnabl
     <section className="oral-panel" aria-labelledby="oral-panel-title">
       <h2 id="oral-panel-title">口試 Q&A 模擬器</h2>
       <p className="landing-block-lead">
-        可貼上論文摘要或章節文字，或上傳 .docx／.txt。免費顯示 3 題完整內容，其餘題目需解鎖。
+        免費顯示 3 題完整內容，其餘題目需解鎖。
       </p>
       <form className="oral-form" onSubmit={onSubmit}>
         <label className="field-label" htmlFor="oral-text">論文摘要或章節文字</label>
@@ -87,16 +87,22 @@ export default function OralPanel({ unlockEpoch = 0, onNeedUnlock, paymentsEnabl
         />
         <label className="field-label oral-file-label" htmlFor="oral-file">或上傳 .docx／.txt</label>
         <div className="oral-file-row">
-          <input
-            ref={fileRef}
-            id="oral-file"
-            disabled={busy}
-            type="file"
-            accept=".docx,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
-            onChange={(e) => setFile(e.target.files?.[0] || null)}
-          />
-          <span className="muted" role="status">
-            {file ? `將只送出檔案「${file.name}」` : text.trim() ? "將送出貼上的文字" : "尚未選擇檔案"}
+          <div className="oral-file-picker">
+            <input
+              ref={fileRef}
+              id="oral-file"
+              className="oral-file-input"
+              disabled={busy}
+              type="file"
+              accept=".docx,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+              onChange={(e) => setFile(e.target.files?.[0] || null)}
+            />
+            <label className="btn btn-secondary oral-file-btn" htmlFor="oral-file">
+              選擇檔案
+            </label>
+          </div>
+          <span className="oral-file-status" role="status">
+            {file ? file.name : text.trim() ? "將送出貼上的文字" : "尚未選擇檔案"}
           </span>
           {file && (
             <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => {
