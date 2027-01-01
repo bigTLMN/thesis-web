@@ -84,7 +84,7 @@ def test_oral_css_makes_input_and_primary_button_clear_on_mobile():
     oral_css = css[css.find(".oral-page") :]
     assert oral_css.startswith(".oral-page")
     compact = oral_css.replace(" ", "").replace("\n", "")
-    assert 'input[type="file"]' in oral_css or "input[type=file]" in oral_css
+    assert ".oral-file-btn" in oral_css or ".oral-file-btn" in css
     assert "display:block" in compact or "display:flex" in compact
     assert ".btn-primary" in oral_css
     assert "min-height:48px" in compact
@@ -149,8 +149,11 @@ def test_oral_mobile_layout_at_390px(client, app):
                 assert text_box is not None
                 assert text_box["width"] >= 300
                 file_input = page.locator(".oral-form input[type=file]")
-                assert file_input.is_visible()
-                file_box = file_input.bounding_box()
+                assert file_input.count() == 1
+                assert file_input.get_attribute("type") == "file"
+                choose = page.get_by_text("選擇檔案", exact=True)
+                assert choose.is_visible()
+                file_box = choose.bounding_box()
                 assert file_box is not None
                 assert file_box["height"] >= 44
                 button = page.get_by_role("button", name="產生口試題目")
